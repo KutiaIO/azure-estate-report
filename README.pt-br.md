@@ -6,7 +6,7 @@ O **AER** é um módulo PowerShell 7 que conecta no Azure com as suas credenciai
 
 > 🌐 **English:** veja [README.md](README.md) (versão principal)
 
-**[Site](https://kutiaio.github.io/azure-estate-report/pt/)** · **[Guia](https://kutiaio.github.io/azure-estate-report/pt/guide.html)** · **[Relatório de exemplo](https://kutiaio.github.io/azure-estate-report/sample/)** (em inglês)
+**[Site](https://kutia.io/azure-estate-report/pt/)** · **[Guia](https://kutia.io/azure-estate-report/pt/guide.html)** · **[Relatório de exemplo](https://kutia.io/azure-estate-report/sample/)** (em inglês)
 
 [![PowerShell](https://img.shields.io/badge/PowerShell-7.1%2B-5391FE?logo=powershell&logoColor=white)](https://learn.microsoft.com/powershell/)
 [![Publish PowerShell Gallery](https://github.com/KutiaIO/azure-estate-report/actions/workflows/publish-powershell-gallery.yml/badge.svg)](https://github.com/KutiaIO/azure-estate-report/actions/workflows/publish-powershell-gallery.yml)
@@ -145,7 +145,7 @@ Invoke-AerReport -SampleData -OutputPath ./output-test/sample -OpenReport
 - **RBAC no escopo alvo**:
   - `Reader` — mínimo, para o inventário e a maioria das páginas
   - `Monitoring Reader` — recomendado, para dados de observabilidade mais ricos
-  - Para ler app settings de App Services (cobertura de App Insights) é necessário `Microsoft.Web/sites/config/list/Action` ; com *Reader* simples esse sinal é ignorado sem erro. App settings podem conter segredos: o AER só procura os nomes do Application Insights e não grava nenhuma configuração no relatório ([detalhes](https://kutiaio.github.io/azure-estate-report/pt/guide.html#permissions)).
+  - Para ler app settings de App Services (cobertura de App Insights) é necessário `Microsoft.Web/sites/config/list/Action` ; com *Reader* simples esse sinal é ignorado sem erro. App settings podem conter segredos: o AER só procura os nomes do Application Insights e não grava nenhuma configuração no relatório ([detalhes](https://kutia.io/azure-estate-report/pt/guide.html#permissions)).
 
 ## 📦 Instalação
 
@@ -239,7 +239,7 @@ $r.Resources; $r.IndexHtml; $r.ExcelWorkbook; $r.PdfReport
 | `-ExcludeSubscriptionName` | string[] | *(nenhuma)* | Exclui as subscriptions que têm este texto em qualquer parte do nome (sem distinção de maiúsculas). |
 | `-MaxParallelCollectors` | int (1–10) | `4` | Quantos coletores rodam em paralelo. |
 | `-CompareWith` | string | *(nenhuma)* | Pasta de um relatório anterior. A página Changes mostra o que foi adicionado, removido ou alterado desde então. |
-| `-Anonymize` | switch | off | Troca nomes, IDs e endereços por rótulos como `resource-12`. [Confira o resultado](https://kutiaio.github.io/azure-estate-report/pt/guide.html#share) antes de compartilhar. |
+| `-Anonymize` | switch | off | Troca nomes, IDs e endereços por rótulos como `resource-12`. [Confira o resultado](https://kutia.io/azure-estate-report/pt/guide.html#share) antes de compartilhar. |
 | `-SampleData` | switch | off | Gera um relatório rico com dados fake sem conectar no Azure. Útil para screenshots, demos e validação de layout. |
 | `-OpenReport` | switch | off | Abre o relatório no navegador ao terminar. |
 | `-PassThru` | switch | off | Retorna um objeto de sumário (caminhos, contagens, duração). |
@@ -339,4 +339,4 @@ Invoke-AerReport -OutputPath ./output-test   # ./output-test está no .gitignore
 
 MIT. Veja [LICENSE](LICENSE). Por [Kutia](https://kutia.io/). Sem afiliação com a Microsoft.
 
-Para ir mais fundo no monitoramento, categoria por categoria de log, veja o [Azure Observability Report](https://kutiaio.github.io/azure-observability-report/pt/).
+Para ir mais fundo no monitoramento, categoria por categoria de log, veja o [Azure Observability Report](https://kutia.io/azure-observability-report/pt/).
