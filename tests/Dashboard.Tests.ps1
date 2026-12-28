@@ -1,9 +1,9 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0.0' }
 
 BeforeAll {
-    . "$PSScriptRoot/../Core/Helpers.ps1"
     . "$PSScriptRoot/../Renderer/Export.ps1"
     . "$PSScriptRoot/../Renderer/Assets/Style.ps1"
+    . "$PSScriptRoot/../Renderer/Assets/Icons.ps1"
     . "$PSScriptRoot/../Renderer/Assets/Script.ps1"
     . "$PSScriptRoot/../Renderer/Dashboard.ps1"
 

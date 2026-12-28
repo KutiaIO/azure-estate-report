@@ -11,7 +11,7 @@ Describe 'Get-AerSecurityGaps' {
             return @([pscustomobject]@{ Count = 2 })
         }
         $result = Get-AerSecurityGaps -SubscriptionIds @('sub-1')
-        $result.TotalGaps | Should -Be 10   # 5 checks × 2
+        $result.TotalGaps | Should -Be 8   # 4 checks × 2
     }
 
     It 'returns items sorted Critical first' {
@@ -26,9 +26,9 @@ Describe 'Get-AerSecurityGaps' {
         $result.TotalGaps | Should -Be 0
     }
 
-    It 'returns exactly 5 gap categories' {
+    It 'returns exactly 4 gap categories' {
         Mock Invoke-AerArgQuery { return @([pscustomobject]@{ Count = 1 }) }
         $result = Get-AerSecurityGaps -SubscriptionIds @('sub-1')
-        $result.Items.Count | Should -Be 5
+        $result.Items.Count | Should -Be 4
     }
 }
