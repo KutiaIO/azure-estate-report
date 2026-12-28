@@ -1,6 +1,8 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0.0' }
 
 BeforeAll {
+    # Stand-in, so that the tests run without the Az modules.
+    function Invoke-AzRestMethod { param($Method, $Path, $Uri, $Payload) }
     . "$PSScriptRoot/../Collectors/Advisor.ps1"
 }
 

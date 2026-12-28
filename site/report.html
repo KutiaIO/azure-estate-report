@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script src="js/theme.js"></script>
+<title>What the Azure Estate Report shows</title>
+<meta name="description" content="Every page of the Azure Estate Report: inventory, compute, databases, applications, network, observability, policy, security and findings.">
+<link rel="canonical" href="https://kutiaio.github.io/azure-estate-report/report.html">
+<link rel="alternate" hreflang="en" href="https://kutiaio.github.io/azure-estate-report/report.html">
+<link rel="alternate" hreflang="pt-BR" href="https://kutiaio.github.io/azure-estate-report/pt/report.html">
+<link rel="alternate" hreflang="x-default" href="https://kutiaio.github.io/azure-estate-report/report.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="What the Azure Estate Report shows">
+<meta property="og:description" content="Every page of the Azure Estate Report: inventory, compute, databases, applications, network, observability, policy, security and findings.">
+<meta property="og:url" content="https://kutiaio.github.io/azure-estate-report/report.html">
+<meta property="og:image" content="https://kutiaio.github.io/azure-estate-report/social.png">
+<meta property="og:image:alt" content="Azure Estate Report: Your whole Azure estate in one report">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/poppins-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/poppins-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<div class="in">
+<a class="logo" href="./"><img src="favicon.svg" alt="" width="32" height="32"><span>Azure Estate Report <small>by Kutia</small></span></a>
+<nav aria-label="Main">
+<a href="report.html" aria-current="page">The report</a>
+<a href="guide.html">Guide</a>
+<a href="sample/">Sample</a>
+<a href="https://github.com/KutiaIO/azure-estate-report">GitHub</a>
+<a href="pt/report.html" lang="pt-BR" hreflang="pt-BR">Português</a>
+</nav>
+<button class="theme" type="button">
+<span class="on-light"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7z"/></svg><span class="sr">Switch to the dark theme</span></span>
+<span class="on-dark"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="3.5"/><path d="M10 2v1.5M10 16.5V18M2 10h1.5M16.5 10H18M4.3 4.3l1.1 1.1M14.6 14.6l1.1 1.1M4.3 15.7l1.1-1.1M14.6 5.4l1.1-1.1"/></svg><span class="sr">Switch to the light theme</span></span>
+</button>
+</div>
+</header>
+<main id="main">
+<div class="band"><div class="in">
+<div class="head">
+<h1>What the report shows</h1>
+<p class="lead">Each page name opens that page in the sample report, which uses made-up data.</p>
+</div>
+<div class="page">
+<nav class="toc" aria-label="The report"><ul>
+<li><a href="#assessment">Assessment</a></li>
+<li><a href="#compute">Compute</a></li>
+<li><a href="#databases">Databases</a></li>
+<li><a href="#applications">Applications</a></li>
+<li><a href="#network">Network</a></li>
+<li><a href="#observability">Observability</a></li>
+<li><a href="#policy">Policy</a></li>
+<li><a href="#security">Security</a></li>
+<li><a href="#findings">Findings</a></li>
+<li><a href="#exports">Excel and PDF</a></li>
+</ul></nav>
+<div class="doc">
+<section id="assessment" aria-labelledby="assessment-title">
+<h2 id="assessment-title">Assessment</h2>
+<div class="scroll box"><table class="stack">
+<thead><tr><th scope="col">Page</th><th scope="col">What it shows</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="sample/index.html">Overview</a></th><td>Totals, resources by subscription, type and region, Advisor by category, and the top findings</td></tr>
+<tr><th scope="row"><a href="sample/inventory.html">Inventory</a></th><td>Every resource, with type, group, region and tags</td></tr>
+<tr><th scope="row"><a href="sample/cloud-structure.html">Cloud structure</a></th><td>Management groups and subscriptions as a tree, with the number of resources in each</td></tr>
+<tr><th scope="row"><a href="sample/advisor.html">Advisor</a></th><td>Azure Advisor recommendations, by category and impact</td></tr>
+<tr><th scope="row"><a href="sample/changes.html">Changes</a></th><td>What was added, removed or changed since an earlier report. It needs <a href="guide.html#compare">an earlier report</a></td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="compute" aria-labelledby="compute-title">
+<h2 id="compute-title">Compute</h2>
+<div class="scroll box"><table class="stack">
+<thead><tr><th scope="col">Page</th><th scope="col">What it shows</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="sample/virtual-machines.html">Virtual machines</a></th><td>Size, cores, memory, disks, addresses and image</td></tr>
+<tr><th scope="row"><a href="sample/vmss.html">VM scale sets</a></th><td>Size, capacity and image</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="databases" aria-labelledby="databases-title">
+<h2 id="databases-title">Databases</h2>
+<div class="scroll box"><table class="stack">
+<thead><tr><th scope="col">Page</th><th scope="col">What it shows</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="sample/databases.html">Overview</a></th><td>Services by type, category and region</td></tr>
+<tr><th scope="row"><a href="sample/relational-databases.html">Relational</a></th><td>Azure SQL, PostgreSQL, MySQL, Cosmos DB for PostgreSQL, and SQL Server on virtual machines</td></tr>
+<tr><th scope="row"><a href="sample/nosql-databases.html">NoSQL</a></th><td>Cosmos DB accounts</td></tr>
+<tr><th scope="row"><a href="sample/cache.html">Cache</a></th><td>Azure Cache for Redis</td></tr>
+<tr><th scope="row"><a href="sample/analytics.html">Analytics</a></th><td>Analytics services</td></tr>
+<tr><th scope="row"><a href="sample/table-storage.html">Table storage</a></th><td>Storage accounts that can hold tables</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="applications" aria-labelledby="applications-title">
+<h2 id="applications-title">Applications</h2>
+<div class="scroll box"><table class="stack">
+<thead><tr><th scope="col">Page</th><th scope="col">What it shows</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="sample/applications.html">Overview</a></th><td>Application services by category, type and region</td></tr>
+<tr><th scope="row"><a href="sample/web-app-services.html">Web and App Services</a></th><td>Web apps, plans, environments and static web apps</td></tr>
+<tr><th scope="row"><a href="sample/functions-logic.html">Functions and Logic Apps</a></th><td>Function apps and both kinds of Logic Apps</td></tr>
+<tr><th scope="row"><a href="sample/containers.html">Containers</a></th><td>Container Apps, Container Instances, registries and Service Fabric</td></tr>
+<tr><th scope="row"><a href="sample/api-integration.html">API and integration</a></th><td>API Management and integration services</td></tr>
+<tr><th scope="row"><a href="sample/aks-clusters.html">AKS</a></th><td>Clusters and their node pools</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="network" aria-labelledby="network-title">
+<h2 id="network-title">Network</h2>
+<div class="scroll box"><table class="stack">
+<thead><tr><th scope="col">Page</th><th scope="col">What it shows</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="sample/network.html">Overview</a></th><td>Networks, IP usage, DNS and balancers</td></tr>
+<tr><th scope="row"><a href="sample/vnets.html">Virtual networks</a></th><td>Subnets, routes and a peering diagram</td></tr>
+<tr><th scope="row"><a href="sample/load-balancers.html">Load balancers</a></th><td>Load Balancer, Application Gateway, Front Door and Traffic Manager</td></tr>
+</tbody>
+</table></div>
+<p>IP usage compares the size of each IPv4 subnet, less the 5 addresses that Azure reserves, with the addresses in use.</p>
+</section>
+<section id="observability" aria-labelledby="observability-title">
+<h2 id="observability-title">Observability</h2>
+<div class="scroll box"><table class="stack">
+<thead><tr><th scope="col">Page</th><th scope="col">What it shows</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="sample/observability.html">Overview</a></th><td>How much of the estate has diagnostic settings, agents and Application Insights</td></tr>
+<tr><th scope="row"><a href="sample/diagnostic-settings.html">Diagnostic settings</a></th><td>Which resources send logs and metrics, and where to</td></tr>
+<tr><th scope="row"><a href="sample/ama-dcr.html">AMA and data collection</a></th><td>A diagram from machine to data collection rule to destination</td></tr>
+<tr><th scope="row"><a href="sample/observability-inventory.html">Inventory</a></th><td>Log Analytics workspaces: retention, daily quota, exports, and how many Application Insights resources use each one</td></tr>
+</tbody>
+</table></div>
+<p>For each log category and the raw data, use the <a href="https://kutiaio.github.io/azure-observability-report/">Azure Observability Report</a>.</p>
+</section>
+<section id="policy" aria-labelledby="policy-title">
+<h2 id="policy-title">Policy</h2>
+<div class="scroll box"><table class="stack">
+<thead><tr><th scope="col">Page</th><th scope="col">What it shows</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="sample/policy.html">Overview</a></th><td>Compliance, and assignments by effect</td></tr>
+<tr><th scope="row"><a href="sample/policy-exemptions.html">Exemptions</a></th><td>What is exempt, and until when</td></tr>
+<tr><th scope="row"><a href="sample/policy-remediation.html">Remediation</a></th><td>Resources that a remediation task can fix, and recent tasks</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="security" aria-labelledby="security-title">
+<h2 id="security-title">Security</h2>
+<div class="scroll box"><table class="stack">
+<thead><tr><th scope="col">Page</th><th scope="col">What it shows</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="sample/security-overview.html">Overview</a></th><td>Defender for Cloud plans in each subscription</td></tr>
+<tr><th scope="row"><a href="sample/security-recommendations.html">Recommendations</a></th><td>Defender for Cloud recommendations by severity</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="findings" aria-labelledby="findings-title">
+<h2 id="findings-title">Findings</h2>
+<div class="scroll box"><table class="stack">
+<thead><tr><th scope="col">Page</th><th scope="col">What it shows</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="sample/security.html">General</a></th><td>Possible gaps in security and configuration</td></tr>
+<tr><th scope="row"><a href="sample/cost.html">Cost</a></th><td>Resources that cost money and may not be in use</td></tr>
+<tr><th scope="row"><a href="sample/observability-findings.html">Observability</a></th><td>What is missing in monitoring</td></tr>
+</tbody>
+</table></div>
+<h3>Checks for security and configuration</h3>
+<div class="scroll box"><table class="stack">
+<thead><tr><th scope="col">Check</th><th scope="col">Severity</th></tr></thead>
+<tbody>
+<tr><th scope="row">Storage accounts that allow public access to blobs</th><td>Critical</td></tr>
+<tr><th scope="row">Network security groups with an inbound rule from any address to any address</th><td>High</td></tr>
+<tr><th scope="row">Virtual machines without the Azure Monitor or the Defender for Endpoint extension</th><td>Medium</td></tr>
+<tr><th scope="row">Key vaults without soft delete</th><td>Info</td></tr>
+</tbody>
+</table></div>
+<h3>Checks for cost</h3>
+<ul>
+<li>Managed disks that are not attached to a machine</li>
+<li>Public IP addresses that are not linked to a resource</li>
+<li>Virtual machines that are deallocated, and still pay for their disks</li>
+<li>App Service plans without apps</li>
+<li>Load balancers without backend pools</li>
+</ul>
+<p>The checks are heuristics. Confirm each result before you delete or change something. The report does not estimate savings.</p>
+</section>
+<section id="exports" aria-labelledby="exports-title">
+<h2 id="exports-title">Excel and PDF</h2>
+<p>Each run also writes two files, linked from the first page of the report:</p>
+<div class="scroll box"><table class="stack">
+<thead><tr><th scope="col">File</th><th scope="col">Content</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>exports/aer-report.xlsx</code></th><td>A dashboard sheet, and one sheet for each subject</td></tr>
+<tr><th scope="row"><code>exports/aer-report.pdf</code></th><td>A cover with the main numbers, and tables with inventory, findings and Advisor</td></tr>
+</tbody>
+</table></div>
+</section>
+</div>
+</div>
+</div></div>
+</main>
+<footer>
+<div class="in">
+<p>Open source, under the <a href="https://github.com/KutiaIO/azure-estate-report/blob/main/LICENSE">MIT license</a>. By <a href="https://kutia.io/en/">Kutia</a>. Not affiliated with Microsoft.<br>The tool has no telemetry.</p>
+<nav aria-label="Project">
+<a href="https://github.com/KutiaIO/azure-estate-report/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/KutiaIO/azure-estate-report/issues">Report a problem</a>
+<a href="https://github.com/KutiaIO/azure-estate-report/blob/main/SECURITY.md">Security</a>
+<a href="https://github.com/KutiaIO/azure-estate-report/blob/main/CONTRIBUTING.md">Contribute</a>
+</nav>
+</div>
+</footer>
+<script src="js/copy.js" defer></script>
+<script src="js/analytics.js" defer></script>
+</body>
+</html>

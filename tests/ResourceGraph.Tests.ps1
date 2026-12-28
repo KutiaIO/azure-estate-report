@@ -1,60 +1,63 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0.0' }
 
 BeforeAll {
+    # Stand-ins, so that the tests run without the Az modules.
+    function Search-AzGraph { param($Query, $Subscription, $First, $Skip) }
+    function Invoke-AzRestMethod { param($Method, $Path, $Payload) }
     . "$PSScriptRoot/../Core/ResourceGraph.ps1"
 }
 
 Describe 'Invoke-AerArgQuery' {
-    It 'returns rows mapped to named properties from a single-page response' {
-        Mock Invoke-AzRestMethod {
-            [pscustomobject]@{
-                StatusCode = 200
-                Content    = '{"data":{"columns":[{"name":"id"},{"name":"type"}],"rows":[["res-1","vm"],["res-2","disk"]]}}'
-            }
-        }
-        $result = Invoke-AerArgQuery -Query 'resources | limit 2' -SubscriptionIds @('sub-aaa')
-        $result.Count | Should -Be 2
-        $result[0].id   | Should -Be 'res-1'
+    It 'returns the rows of a single page' {
+        Mock Search-AzGraph { [pscustomobject]@{ id = 'res-1'; type = 'vm' }; [pscustomobject]@{ id = 'res-2'; type = 'disk' } }
+        $result = Invoke-AerArgQuery -Query 'resources' -SubscriptionIds @('sub-aaa')
+        $result.Count   | Should -Be 2
         $result[0].type | Should -Be 'vm'
         $result[1].id   | Should -Be 'res-2'
+        Should -Invoke Search-AzGraph -Times 1 -Exactly
     }
 
-    It 'follows skipToken to retrieve a second page' {
-        $script:callCount = 0
-        Mock Invoke-AzRestMethod {
-            $script:callCount++
-            if ($script:callCount -eq 1) {
-                [pscustomobject]@{
-                    StatusCode = 200
-                    Content    = '{"data":{"columns":[{"name":"id"}],"rows":[["res-1"]]},"$skipToken":"tok-abc"}'
-                }
-            } else {
-                [pscustomobject]@{
-                    StatusCode = 200
-                    Content    = '{"data":{"columns":[{"name":"id"}],"rows":[["res-2"]]}}'
-                }
-            }
+    It 'asks for the next page while pages are full' {
+        Mock Search-AzGraph {
+            if ($Skip) { [pscustomobject]@{ id = 'res-3' } }
+            else { [pscustomobject]@{ id = 'res-1' }; [pscustomobject]@{ id = 'res-2' } }
         }
-        $result = Invoke-AerArgQuery -Query 'resources' -SubscriptionIds @('sub-aaa')
-        $result.Count | Should -Be 2
-        $result[1].id  | Should -Be 'res-2'
+        $result = Invoke-AerArgQuery -Query 'resources' -SubscriptionIds @('sub-aaa') -PageSize 2
+        $result.id | Should -Be @('res-1', 'res-2', 'res-3')
+        Should -Invoke Search-AzGraph -Times 1 -Exactly -ParameterFilter { $Skip -eq 2 }
     }
 
-    It 'throws when the API returns a non-200 status code' {
-        Mock Invoke-AzRestMethod {
-            [pscustomobject]@{ StatusCode = 403; Content = '{"error":{"code":"Forbidden"}}' }
-        }
+    It 'throws when Azure refuses the query' {
+        Mock Search-AzGraph { throw 'Forbidden' }
         { Invoke-AerArgQuery -Query 'resources' -SubscriptionIds @('sub-aaa') } | Should -Throw
     }
 
-    It 'returns empty array when data.rows is null' {
-        Mock Invoke-AzRestMethod {
-            [pscustomobject]@{
-                StatusCode = 200
-                Content    = '{"data":{"columns":[{"name":"id"}],"rows":null}}'
-            }
-        }
-        $result = Invoke-AerArgQuery -Query 'resources | limit 0' -SubscriptionIds @('sub-aaa')
+    It 'returns nothing when there are no rows' {
+        Mock Search-AzGraph { }
+        $result = @(Invoke-AerArgQuery -Query 'resources' -SubscriptionIds @('sub-aaa'))
         $result.Count | Should -Be 0
+    }
+}
+
+Describe 'Invoke-AerArmBatch' {
+    It 'sends at most 20 requests in each call and maps the answers by name' {
+        Mock Invoke-AzRestMethod {
+            $names = @(($Payload | ConvertFrom-Json).requests.name)
+            [pscustomobject]@{ Content = (@{ responses = @($names | ForEach-Object { @{ name = $_; httpStatusCode = 200 } }) } | ConvertTo-Json -Depth 5) }
+        }
+        $requests = [System.Collections.Generic.List[object]]::new()
+        1..45 | ForEach-Object { $requests.Add([ordered]@{ httpMethod = 'GET'; name = "r$_"; url = "/x/$_" }) }
+        $result = Invoke-AerArmBatch -Requests $requests
+        $result.Count | Should -Be 45
+        $result['r45'].httpStatusCode | Should -Be 200
+        Should -Invoke Invoke-AzRestMethod -Times 3 -Exactly
+    }
+
+    It 'uses a relative path, so that it follows the cloud of the session' {
+        Mock Invoke-AzRestMethod { [pscustomobject]@{ Content = '{"responses":[]}' } }
+        $requests = [System.Collections.Generic.List[object]]::new()
+        $requests.Add([ordered]@{ httpMethod = 'GET'; name = 'r1'; url = '/x' })
+        $null = Invoke-AerArmBatch -Requests $requests
+        Should -Invoke Invoke-AzRestMethod -ParameterFilter { $Path -like '/batch?*' }
     }
 }

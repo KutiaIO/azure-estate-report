@@ -751,6 +751,20 @@ function New-AerWorkbookSheets {
         [pscustomobject]@{ Header = 'Resource ID'; Width = 80; Expression = { param($r) Get-AerFirstValue $r @('id', 'Id') } }
     ) -Items (ConvertTo-AerArray (Get-AerValue $inv 'ResourceList'))))
 
+    $changes = Get-AerValue $ReportData 'changes'
+    if ($changes) {
+        $sheets.Add((New-AerSimpleWorkbookSheet -Name 'Changes' -Title 'Changes' -Subtitle "Resources added, removed or changed since $(Get-AerValue $changes 'PreviousGeneratedAt')." -Columns @(
+            [pscustomobject]@{ Header = 'Change'; Width = 14; Key = 'Change' },
+            [pscustomobject]@{ Header = 'Name'; Width = 34; Key = 'Name' },
+            [pscustomobject]@{ Header = 'Type'; Width = 40; Key = 'Type' },
+            [pscustomobject]@{ Header = 'What Changed'; Width = 44; Key = 'Difference' },
+            [pscustomobject]@{ Header = 'Resource Group'; Width = 26; Key = 'ResourceGroup' },
+            [pscustomobject]@{ Header = 'Subscription'; Width = 30; Key = 'SubscriptionName' },
+            [pscustomobject]@{ Header = 'Region'; Width = 18; Key = 'Location' },
+            [pscustomobject]@{ Header = 'Resource ID'; Width = 80; Key = 'Id' }
+        ) -Items (ConvertTo-AerArray (Get-AerValue $changes 'Resources'))))
+    }
+
     $sheets.Add((New-AerSimpleWorkbookSheet -Name 'Security Findings' -Title 'Security Findings' -Subtitle 'General security gaps with affected resource samples.' -Columns @(
         [pscustomobject]@{ Header = 'Severity'; Width = 14; Key = 'Severity' },
         [pscustomobject]@{ Header = 'Finding'; Width = 48; Key = 'Title' },
@@ -867,35 +881,35 @@ function Get-AerXlsxStylesXml {
     <numFmt numFmtId="165" formatCode="0%"/>
   </numFmts>
   <fonts count="17">
-    <font><sz val="11"/><color rgb="FF1E293B"/><name val="Calibri"/></font>
+    <font><sz val="11"/><color rgb="FF2E3455"/><name val="Calibri"/></font>
     <font><b/><sz val="22"/><color rgb="FFFFFFFF"/><name val="Segoe UI"/></font>
     <font><sz val="10"/><color rgb="FF94A3B8"/><name val="Segoe UI"/></font>
     <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Segoe UI"/></font>
-    <font><b/><sz val="11"/><color rgb="FF0EA5E9"/><name val="Segoe UI"/></font>
+    <font><b/><sz val="11"/><color rgb="FF0957F5"/><name val="Segoe UI"/></font>
     <font><b/><sz val="11"/><color rgb="FF15803D"/><name val="Segoe UI"/></font>
     <font><b/><sz val="11"/><color rgb="FFB45309"/><name val="Segoe UI"/></font>
     <font><b/><sz val="11"/><color rgb="FFB91C1C"/><name val="Segoe UI"/></font>
-    <font><sz val="11"/><color rgb="FF1E293B"/><name val="Segoe UI"/></font>
-    <font><b/><sz val="24"/><color rgb="FF38BDF8"/><name val="Segoe UI"/></font>
-    <font><b/><sz val="12"/><color rgb="FF001F3F"/><name val="Aptos"/></font>
-    <font><sz val="9"/><color rgb="FF365B8A"/><name val="Aptos"/></font>
-    <font><b/><sz val="10"/><color rgb="FF001F3F"/><name val="Aptos"/></font>
-    <font><b/><sz val="10"/><color rgb="FF001F3F"/><name val="Aptos"/></font>
-    <font><b/><sz val="11"/><color rgb="FF0047FF"/><name val="Aptos"/></font>
-    <font><b/><sz val="10"/><color rgb="FF2563EB"/><name val="Aptos"/></font>
+    <font><sz val="11"/><color rgb="FF2E3455"/><name val="Segoe UI"/></font>
+    <font><b/><sz val="24"/><color rgb="FF4D9DFF"/><name val="Segoe UI"/></font>
+    <font><b/><sz val="12"/><color rgb="FF0B1238"/><name val="Aptos"/></font>
+    <font><sz val="9"/><color rgb="FF536179"/><name val="Aptos"/></font>
+    <font><b/><sz val="10"/><color rgb="FF0B1238"/><name val="Aptos"/></font>
+    <font><b/><sz val="10"/><color rgb="FF0B1238"/><name val="Aptos"/></font>
+    <font><b/><sz val="11"/><color rgb="FF0957F5"/><name val="Aptos"/></font>
+    <font><b/><sz val="10"/><color rgb="FF0957F5"/><name val="Aptos"/></font>
     <font><b/><sz val="10"/><color rgb="FF000000"/><name val="Aptos"/></font>
   </fonts>
   <fills count="15">
     <fill><patternFill patternType="none"/></fill>
     <fill><patternFill patternType="gray125"/></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FF0A0F1E"/><bgColor indexed="64"/></patternFill></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FF162033"/><bgColor indexed="64"/></patternFill></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FF1E293B"/><bgColor indexed="64"/></patternFill></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FF0EA5E9"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF0B1238"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF111A3A"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF2E3455"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF0957F5"/><bgColor indexed="64"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFDCFCE7"/><bgColor indexed="64"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFFEF3C7"/><bgColor indexed="64"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFFEE2E2"/><bgColor indexed="64"/></patternFill></fill>
-    <fill><patternFill patternType="solid"><fgColor rgb="FF6366F1"/><bgColor indexed="64"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF6B3FD4"/><bgColor indexed="64"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFF8FAFC"/><bgColor indexed="64"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFEAF2FB"/><bgColor indexed="64"/></patternFill></fill>
     <fill><patternFill patternType="solid"><fgColor rgb="FFDCE5F1"/><bgColor indexed="64"/></patternFill></fill>
@@ -1158,7 +1172,7 @@ function ConvertTo-AerPdfText {
         if ($cat -eq [Globalization.UnicodeCategory]::NonSpacingMark) { continue }
         $code = [int][char]$ch
         if ($code -ge 32 -and $code -le 126) { [void]$sb.Append($ch) }
-        elseif ($code -eq 8211 -or $code -eq 8212) { [void]$sb.Append('-') }
+        elseif ($code -in 183, 8211, 8212) { [void]$sb.Append('-') }
         elseif ($code -eq 8230) { [void]$sb.Append('...') }
         else { [void]$sb.Append('?') }
     }
@@ -1196,7 +1210,7 @@ function Add-AerPdfText {
         $Text,
         [double] $Size = 10,
         [string] $Font = 'F1',
-        [string] $Color = '#1E293B',
+        [string] $Color = '#2E3455',
         [int] $MaxChars = 120
     )
 
@@ -1258,8 +1272,8 @@ function Add-AerPdfPageHeader {
         [string] $Subtitle
     )
 
-    Add-AerPdfRect $Ops 0 548 842 47 '#0F172A'
-    Add-AerPdfRect $Ops 0 544 842 4 '#0EA5E9'
+    Add-AerPdfRect $Ops 0 548 842 47 '#0B1238'
+    Add-AerPdfRect $Ops 0 544 842 4 '#0957F5'
     Add-AerPdfText $Ops 36 570 $Title 16 'F2' '#FFFFFF' 90
     Add-AerPdfText $Ops 36 555 $Subtitle 8.5 'F1' '#CBD5E1' 140
 }
@@ -1277,7 +1291,7 @@ function Add-AerPdfTable {
     $rowH = 17
     $headerH = 21
     $xCursor = $X
-    Add-AerPdfRect $Ops $X ($Y - $headerH + 4) (@($Columns | Measure-Object Width -Sum).Sum) $headerH '#1E293B'
+    Add-AerPdfRect $Ops $X ($Y - $headerH + 4) (@($Columns | Measure-Object Width -Sum).Sum) $headerH '#2E3455'
     foreach ($col in $Columns) {
         Add-AerPdfText $Ops ($xCursor + 5) ($Y - 10) $col.Header 8 'F2' '#FFFFFF' ([int]($col.Width / 4))
         $xCursor += [double]$col.Width
@@ -1293,7 +1307,7 @@ function Add-AerPdfTable {
         $xCursor = $X
         foreach ($col in $Columns) {
             $value = if ($col.PSObject.Properties['Expression']) { & $col.Expression $row } else { Get-AerValue $row $col.Key }
-            Add-AerPdfText $Ops ($xCursor + 5) ($yCursor + 5) $value 7.5 'F1' '#1E293B' ([math]::Max(8, [int]($col.Width / 4.2)))
+            Add-AerPdfText $Ops ($xCursor + 5) ($yCursor + 5) $value 7.5 'F1' '#2E3455' ([math]::Max(8, [int]($col.Width / 4.2)))
             $xCursor += [double]$col.Width
         }
     }
@@ -1359,9 +1373,9 @@ function New-AerPdfReport {
 
     $pages.Add((New-AerPdfPage {
         param($ops)
-        Add-AerPdfRect $ops 0 0 842 595 '#0A0F1E'
-        Add-AerPdfRect $ops 0 548 842 47 '#0F172A'
-        Add-AerPdfRect $ops 0 544 842 4 '#0EA5E9'
+        Add-AerPdfRect $ops 0 0 842 595 '#0B1238'
+        Add-AerPdfRect $ops 0 548 842 47 '#0B1238'
+        Add-AerPdfRect $ops 0 544 842 4 '#0957F5'
         Add-AerPdfText $ops 36 570 'Azure Estate Report' 18 'F2' '#FFFFFF' 80
         Add-AerPdfText $ops 36 555 ("Generated {0} · Tenant {1}" -f (Get-AerValue $meta 'GeneratedAt'), (Get-AerValue $meta 'TenantDomain')) 8.5 'F1' '#CBD5E1' 130
 
@@ -1371,18 +1385,18 @@ function New-AerPdfReport {
             $card = $cards[$i]
             $cx = $x + (($i % 3) * 138)
             $cy = $y - ([math]::Floor($i / 3) * 78)
-            Add-AerPdfRect $ops $cx $cy $w $h '#162033'
-            Add-AerPdfRect $ops $cx ($cy + $h - 4) $w 4 $(if ($card.Metric -eq 'Collection errors' -and [int]$card.Value -gt 0) { '#F59E0B' } else { '#0EA5E9' })
+            Add-AerPdfRect $ops $cx $cy $w $h '#111A3A'
+            Add-AerPdfRect $ops $cx ($cy + $h - 4) $w 4 $(if ($card.Metric -eq 'Collection errors' -and [int]$card.Value -gt 0) { '#F59E0B' } else { '#0957F5' })
             Add-AerPdfText $ops ($cx + 10) ($cy + 34) $card.Metric 8 'F1' '#94A3B8' 28
-            Add-AerPdfText $ops ($cx + 10) ($cy + 13) $card.Value 18 'F2' '#38BDF8' 18
+            Add-AerPdfText $ops ($cx + 10) ($cy + 13) $card.Value 18 'F2' '#4D9DFF' 18
         }
 
         Add-AerPdfText $ops 488 505 'Executive Signals' 14 'F2' '#FFFFFF' 40
         Add-AerPdfTable $ops 488 485 @(
-            [pscustomobject]@{ Header = 'Area'; Width = 78; Key = 'Area' },
-            [pscustomobject]@{ Header = 'Signal'; Width = 118; Key = 'Signal' },
-            [pscustomobject]@{ Header = 'Status'; Width = 72; Key = 'Status' },
-            [pscustomobject]@{ Header = 'Action'; Width = 112; Key = 'Action' }
+            [pscustomobject]@{ Header = 'Area'; Width = 66; Key = 'Area' },
+            [pscustomobject]@{ Header = 'Signal'; Width = 108; Key = 'Signal' },
+            [pscustomobject]@{ Header = 'Status'; Width = 56; Key = 'Status' },
+            [pscustomobject]@{ Header = 'Action'; Width = 92; Key = 'Action' }
         ) $signals 12
 
         Add-AerPdfText $ops 36 300 'Portfolio Distribution' 14 'F2' '#FFFFFF' 40

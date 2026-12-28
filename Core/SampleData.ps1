@@ -562,17 +562,18 @@ $defRecs = 1..12 | ForEach-Object {
 }
 
 $mgRows = @(
-    [pscustomobject]@{ Id='contoso-root'; Name='Contoso Root'; Parent='' },
-    [pscustomobject]@{ Id='contoso-platform'; Name='Platform'; Parent='contoso-root' },
-    [pscustomobject]@{ Id='contoso-workloads'; Name='Workloads'; Parent='contoso-root' },
-    [pscustomobject]@{ Id='contoso-sandbox'; Name='Sandbox'; Parent='contoso-root' }
+    [pscustomobject]@{ Id='contoso-root'; Name='Contoso Root'; Parent=''; ChildGroups=@('Platform', 'Workloads', 'Sandbox'); Subscriptions=@() },
+    [pscustomobject]@{ Id='contoso-platform'; Name='Platform'; Parent='Contoso Root'; ChildGroups=@(); Subscriptions=@($subscriptions[0].Name) },
+    [pscustomobject]@{ Id='contoso-workloads'; Name='Workloads'; Parent='Contoso Root'; ChildGroups=@(); Subscriptions=@($subscriptions[1].Name, $subscriptions[2].Name) },
+    [pscustomobject]@{ Id='contoso-sandbox'; Name='Sandbox'; Parent='Contoso Root'; ChildGroups=@(); Subscriptions=@($subscriptions[3].Name) }
 )
-$subRows = @(
-    [pscustomobject]@{ Id=$subscriptions[0].Id; Name=$subscriptions[0].Name; ManagementGroup='contoso-platform' },
-    [pscustomobject]@{ Id=$subscriptions[1].Id; Name=$subscriptions[1].Name; ManagementGroup='contoso-workloads' },
-    [pscustomobject]@{ Id=$subscriptions[2].Id; Name=$subscriptions[2].Name; ManagementGroup='contoso-workloads' },
-    [pscustomobject]@{ Id=$subscriptions[3].Id; Name=$subscriptions[3].Name; ManagementGroup='contoso-sandbox' }
-)
+$subRows = @(for ($i = 0; $i -lt 4; $i++) {
+    $own = @($resourceList | Where-Object subscriptionId -eq $subscriptions[$i].Id)
+    [pscustomobject]@{
+        Id = $subscriptions[$i].Id; Name = $subscriptions[$i].Name; ManagementGroup = @('Platform', 'Workloads', 'Workloads', 'Sandbox')[$i]
+        ResourceGroupCount = @($own.resourceGroup | Sort-Object -Unique).Count; ResourceCount = $own.Count
+    }
+})
 
 $reportData = [pscustomobject]@{
     metadata = [pscustomobject]@{
@@ -772,4 +773,30 @@ $reportData = [pscustomobject]@{
 }
 
     return $reportData
+}
+
+# An earlier version of the sample, so that the Changes page has something to show.
+function New-AerSamplePreviousData {
+    param([Parameter(Mandatory)] $ReportData)
+
+    $previous = $ReportData | ConvertTo-Json -Depth 20 | ConvertFrom-Json -Depth 100
+    $previous.metadata.GeneratedAt = ([datetime]::UtcNow.AddDays(-30)).ToString('yyyy-MM-dd HH:mm:ss') + ' UTC'
+
+    $list = @($previous.inventory.ResourceList)
+    $gone = $list[20] | ConvertTo-Json -Depth 5 | ConvertFrom-Json
+    $gone.id = $gone.id -replace '[^/]+$', 'old-test-01'; $gone.name = 'old-test-01'
+    $list[4].tags = [pscustomobject]@{ environment = 'test' }
+    $previous.inventory.ResourceList = @($list | Select-Object -Skip 3) + $gone
+    $previous.inventory.TotalResources = $previous.inventory.ResourceList.Count
+
+    $machine = @($previous.virtualMachines.VirtualMachines)[-1]
+    $machine.Sku = 'Standard_D8s_v5'
+
+    foreach ($section in $previous.security, $previous.cost) {
+        $item = @($section.Items)[0]
+        $item.Count = [int]$item.Count + 3
+    }
+    $previous.security.TotalGaps = [int]$previous.security.TotalGaps + 3
+    $previous.cost.TotalWastedResources = [int]$previous.cost.TotalWastedResources + 3
+    return $previous
 }

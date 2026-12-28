@@ -19,7 +19,7 @@ function Invoke-AerReport {
     The command is strictly READ-ONLY: it never creates, modifies, or deletes any Azure resource.
     Collection runs in parallel across many independent collectors for speed.
 
-    Requirements: PowerShell 7+, the Az.Accounts and Az.ResourceGraph modules, and an
+    Requirements: PowerShell 7.1+, the Az.Accounts and Az.ResourceGraph modules, and an
     authenticated Azure session (Connect-AzAccount). Minimum RBAC is Reader on the target
     scope; add Monitoring Reader for richer observability data.
 
@@ -32,12 +32,21 @@ function Invoke-AerReport {
     in the current Az context is scanned.
 
 .PARAMETER ExcludeSubscriptionName
-    One or more subscription display names to exclude from the scan. Matching is exact and
-    case-insensitive (wildcards are not supported).
+    Excludes the subscriptions with this text in any part of the display name. Accepts one or
+    more values. Matching is case-insensitive.
 
 .PARAMETER MaxParallelCollectors
     Number of data collectors to run concurrently (1-10). Higher values finish faster but issue
     more API calls in parallel. Defaults to 4.
+
+.PARAMETER CompareWith
+    Folder of a report generated earlier. The Changes page then shows what was added, removed
+    or changed since that report.
+
+.PARAMETER Anonymize
+    Replace the names of subscriptions, resource groups, resources, people and tags, the IDs and
+    the IP addresses with labels such as resource-12, in the pages, the workbook and the PDF.
+    Types, regions, sizes and counts stay. Review the result before you share it.
 
 .PARAMETER SampleData
     Generate the report with a rich built-in sample dataset instead of connecting to Azure.
@@ -69,12 +78,22 @@ function Invoke-AerReport {
 .EXAMPLE
     Invoke-AerReport -ExcludeSubscriptionName 'Sandbox','Visual Studio Enterprise' -MaxParallelCollectors 8
 
-    Scans every subscription except the two named ones, using 8 parallel collectors.
+    Scans every subscription except those with one of these texts in the name, using 8 parallel collectors.
 
 .EXAMPLE
     Invoke-AerReport -SampleData -OutputPath .\aer-sample -OpenReport
 
     Generates the offline report using built-in fake data so you can validate the layout.
+
+.EXAMPLE
+    Invoke-AerReport -OutputPath .\report-june -CompareWith .\report-may
+
+    Shows in the Changes page what is different since the report of May.
+
+.EXAMPLE
+    Invoke-AerReport -OutputPath .\report-to-share -Anonymize
+
+    Writes a report without real names, IDs or addresses.
 
 .EXAMPLE
     $r = Invoke-AerReport -PassThru
@@ -92,11 +111,11 @@ function Invoke-AerReport {
 
 .NOTES
     READ-ONLY — no changes are ever made to your Azure environment.
-    Requires PowerShell 7+, Az.Accounts and Az.ResourceGraph, and an authenticated Az session
+    Requires PowerShell 7.1+, Az.Accounts and Az.ResourceGraph, and an authenticated Az session
     (Connect-AzAccount). Author: AER contributors. License: MIT.
 
 .LINK
-    https://github.com/TrimTechBr/azure-state-report
+    https://kutiaio.github.io/azure-estate-report/
 #>
     [CmdletBinding()]
     param(
@@ -105,6 +124,8 @@ function Invoke-AerReport {
         [string[]] $ExcludeSubscriptionName = @(),
         [ValidateRange(1, 10)]
         [int]      $MaxParallelCollectors = 4,
+        [string]   $CompareWith,
+        [switch]   $Anonymize,
         [switch]   $SampleData,
         [switch]   $OpenReport,
         [switch]   $PassThru
@@ -279,10 +300,15 @@ function Invoke-AerReport {
     Write-Host "v$version" -ForegroundColor DarkGray
     Write-Host '  ──────────────────────────────────────────────' -ForegroundColor DarkGray
 
+    # Read the earlier report first, so that a wrong path fails before the collection.
+    $previousData = if ($CompareWith) { Import-AerReportData -Path $CompareWith } else { $null }
+
     if ($SampleData) {
         Write-AerMsg '▶' Cyan 'Generating sample dataset…' 'Azure connection skipped'
         $reportData = New-AerSampleReportData -ModuleVersion $version -GeneratedAt $startedAt
         Write-AerMsg '✓' Green 'Sample dataset ready' "$($reportData.inventory.TotalResources) resources"
+        if (-not $previousData) { $previousData = New-AerSamplePreviousData $reportData }
+        $reportData = Complete-AerReportData -ReportData $reportData -PreviousData $previousData -Anonymize:$Anonymize
 
         Write-AerMsg '▶' Cyan 'Rendering HTML report…'
         $indexPath = New-AerReportSite -ReportData $reportData -OutputPath $OutputPath
@@ -466,6 +492,7 @@ function Invoke-AerReport {
             Account       = $ctx.Account
             DurationMs    = $durationMs
             ModuleVersion = $version
+            PortalUrl     = $ctx.PortalUrl
         }
         inventory        = $resultMap['inventory']
         security         = $resultMap['security']
@@ -490,6 +517,8 @@ function Invoke-AerReport {
         defender         = $resultMap['defender']
         collectionErrors = @($collectionErrors)
     }
+
+    $reportData = Complete-AerReportData -ReportData $reportData -PreviousData $previousData -Anonymize:$Anonymize
 
     # ── Phase 3 — Render the HTML site ───────────────────────────────────────
     Write-AerMsg '▶' Cyan 'Rendering HTML report…'

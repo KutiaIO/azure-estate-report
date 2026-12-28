@@ -1,3 +1,13 @@
+# Azure portal of the cloud that the session is signed in to.
+function Get-AerPortalUrl {
+    param([string] $EnvironmentName)
+    switch ($EnvironmentName) {
+        'AzureUSGovernment' { 'https://portal.azure.us' }
+        'AzureChinaCloud'   { 'https://portal.azure.cn' }
+        default             { 'https://portal.azure.com' }
+    }
+}
+
 function Resolve-AerContext {
     [CmdletBinding()]
     param(
@@ -34,6 +44,7 @@ function Resolve-AerContext {
         TenantId        = $context.Tenant.Id
         TenantDomain    = $context.Tenant.Domain ?? $context.Tenant.Id
         Account         = $context.Account.Id
+        PortalUrl       = Get-AerPortalUrl "$($context.Environment.Name)"
         Subscriptions   = @($subs)
         SubscriptionIds = @($subs | ForEach-Object { $_.Id })
         SubscriptionMap = $map

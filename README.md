@@ -6,8 +6,10 @@
 
 > 🌐 **Português:** see [README.pt-br.md](README.pt-br.md)
 
-[![PowerShell](https://img.shields.io/badge/PowerShell-7%2B-5391FE?logo=powershell&logoColor=white)](https://learn.microsoft.com/powershell/)
-[![Publish PowerShell Gallery](https://github.com/TrimTechBr/azure-estate-report/actions/workflows/publish-powershell-gallery.yml/badge.svg)](https://github.com/TrimTechBr/azure-estate-report/actions/workflows/publish-powershell-gallery.yml)
+**[Website](https://kutiaio.github.io/azure-estate-report/)** · **[Guide](https://kutiaio.github.io/azure-estate-report/guide.html)** · **[Sample report](https://kutiaio.github.io/azure-estate-report/sample/)**
+
+[![PowerShell](https://img.shields.io/badge/PowerShell-7.1%2B-5391FE?logo=powershell&logoColor=white)](https://learn.microsoft.com/powershell/)
+[![Publish PowerShell Gallery](https://github.com/KutiaIO/azure-estate-report/actions/workflows/publish-powershell-gallery.yml/badge.svg)](https://github.com/KutiaIO/azure-estate-report/actions/workflows/publish-powershell-gallery.yml)
 [![Read-only](https://img.shields.io/badge/mode-read--only-2ea44f)](#-security--privacy)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](#-license)
 
@@ -19,14 +21,15 @@
 - **100% read-only.** AER never creates, changes, or deletes anything in Azure. Safe to run in production.
 - **Fully offline output.** The report is plain HTML/CSS/JS with the data embedded — share the folder, open it on an air-gapped machine, attach it to a ticket.
 - **Executive XLSX and PDF exports.** The home page includes buttons to download a rich Excel workbook and a share-ready PDF report.
+- **Compare and share.** See what changed since an earlier report, or hide the real names before you share one.
 - **Fast.** Collectors run in parallel across the tenant.
-- **Modern, navigable UI.** A multi-page SPA-like experience: sidebar navigation, searchable/filterable/resizable tables, contextual accordions, donut/bar charts, and interactive diagrams (topology, peering, VM→DCR→destination) with zoom, pan and PNG export.
+- **Modern, navigable UI.** Light and dark themes. A multi-page SPA-like experience: sidebar navigation, searchable/filterable/resizable tables, contextual accordions, donut/bar charts, and interactive diagrams (topology, peering, VM→DCR→destination) with zoom, pan and PNG export.
 
 ## 📊 What's in the report
 
 | Area | Pages |
 |------|-------|
-| **Assessment** | Overview · Resource Inventory · Cloud Structure (management groups & subscriptions) · Azure Advisor |
+| **Assessment** | Overview · Resource Inventory · Cloud Structure (management groups & subscriptions) · Azure Advisor · Changes since an earlier report |
 | **Compute** | Virtual Machines · Virtual Machine Scale Sets |
 | **Databases** | Overview · Relational (incl. SQL-on-VM) · NoSQL · Cache · Analytics · Table Storage |
 | **Applications** | Overview · Web / App Services · Functions & Logic Apps · Containers · API & Integration · AKS |
@@ -56,7 +59,7 @@ The links are shown on the HTML report home page, both in the top bar and in the
 You can generate a local sample report without connecting to Azure:
 
 ```powershell
-Import-Module ./Aer.psd1 -Force
+Import-Module ./AER.psd1 -Force
 Invoke-AerReport -SampleData -OutputPath ./output-test/sample -OpenReport
 ```
 
@@ -69,6 +72,10 @@ Invoke-AerReport -SampleData -OutputPath ./output-test/sample -OpenReport
 | Cloud Structure | Azure Advisor |
 |-----------------|---------------|
 | ![Cloud structure](assets/images/assessment-cloudStructure.png) | ![Azure Advisor](assets/images/assessment-advisor.png) |
+
+| Changes |
+|---------|
+| ![Changes since an earlier report](assets/images/assessment-changes.png) |
 
 ### Compute
 
@@ -132,27 +139,21 @@ Invoke-AerReport -SampleData -OutputPath ./output-test/sample -OpenReport
 
 ## ✅ Requirements
 
-- **PowerShell 7.0+** (`pwsh`)
+- **PowerShell 7.1+** (`pwsh`)
 - **Az PowerShell modules**: `Az.Accounts`, `Az.ResourceGraph`
 - An **authenticated Azure session** (`Connect-AzAccount`)
 - **Azure RBAC** on the target scope:
   - `Reader` — minimum, for inventory and most pages
   - `Monitoring Reader` — recommended, for richer observability data
-  - To read App Service settings (App Insights coverage) the identity needs `Microsoft.Web/sites/config/list/Action` (e.g. *Website Contributor*); with plain *Reader* that signal is skipped gracefully.
+  - To read App Service settings (App Insights coverage) the identity needs `Microsoft.Web/sites/config/list/Action` ; with plain *Reader* that signal is skipped gracefully. App settings can hold secrets: AER only checks for the Application Insights names and writes no setting to the report ([details](https://kutiaio.github.io/azure-estate-report/guide.html#permissions)).
 
 ## 📦 Installation
 
 ```powershell
-# Clone the repository
-git clone https://github.com/TrimTechBr/azure-state-report.git
-cd azure-state-report
-
-# Install the Azure dependencies (once)
-Install-Module Az.Accounts, Az.ResourceGraph -Scope CurrentUser
-
-# Import the module
-Import-Module ./Aer.psd1
+Install-Module AER -Scope CurrentUser
 ```
+
+This installs the module from the [PowerShell Gallery](https://www.powershellgallery.com/packages/AER), with `Az.Accounts` and `Az.ResourceGraph`. To run it from the source code instead, see [Development setup](#development-setup).
 
 ## 🚀 Quick start
 
@@ -175,7 +176,7 @@ Invoke-AerReport -SampleData -OutputPath .\aer-sample -OpenReport
 ```
 
 ```
-  AER · Azure Estate Report v0.1.0
+  AER · Azure Estate Report v0.1.7
   ──────────────────────────────────────────────
   ▶ Resolving Azure context…
   ✓ Signed in as you@contoso.com  tenant: contoso.onmicrosoft.com
@@ -211,6 +212,16 @@ Invoke-AerReport -SubscriptionId '00000000-0000-0000-0000-000000000000','1111...
 # Exclude subscriptions by name, with more parallelism
 Invoke-AerReport -ExcludeSubscriptionName 'Sandbox','Lab' -MaxParallelCollectors 8
 
+# Show what changed since an earlier report
+Invoke-AerReport -OutputPath .\report-june -CompareWith .\report-may
+
+# A report without real names, IDs or addresses
+Invoke-AerReport -OutputPath .\report-to-share -Anonymize
+
+# Azure Government (AzureChinaCloud for Azure in China)
+Connect-AzAccount -Environment AzureUSGovernment
+Invoke-AerReport
+
 # Generate a layout/demo report with built-in sample data
 Invoke-AerReport -SampleData -OutputPath .\aer-sample -OpenReport
 
@@ -225,8 +236,10 @@ $r.Resources; $r.IndexHtml; $r.ExcelWorkbook; $r.PdfReport
 |-----------|------|---------|-------------|
 | `-OutputPath` | string | `.\aer-report` | Folder for the HTML report (created if missing). Entry point: `index.html`. |
 | `-SubscriptionId` | string[] | *(all)* | One or more subscription IDs to include. |
-| `-ExcludeSubscriptionName` | string[] | *(none)* | Subscription display names to exclude (exact, case-insensitive). |
+| `-ExcludeSubscriptionName` | string[] | *(none)* | Exclude subscriptions with this text in any part of the name (case-insensitive). |
 | `-MaxParallelCollectors` | int (1–10) | `4` | Number of collectors to run concurrently. |
+| `-CompareWith` | string | *(none)* | Folder of an earlier report. The Changes page shows what was added, removed or changed since then. |
+| `-Anonymize` | switch | off | Replace names, IDs and addresses with labels such as `resource-12`. [Review the result](https://kutiaio.github.io/azure-estate-report/guide.html#share) before you share it. |
 | `-SampleData` | switch | off | Generate a rich fake-data report without connecting to Azure. Useful for screenshots, demos and layout validation. |
 | `-OpenReport` | switch | off | Open the report in the browser when finished. |
 | `-PassThru` | switch | off | Return a summary object (paths, counts, duration). |
@@ -250,15 +263,18 @@ Get-Help Invoke-AerReport -Examples
 ## 🧱 Architecture
 
 ```
-Aer.psd1 / Aer.psm1          Module manifest + loader (dot-sources everything)
-Public/Invoke-AerReport.ps1  Orchestrator (context → parallel collection → render)
+AER.psd1 / AER.psm1          Module manifest + loader (dot-sources everything)
+Public/Invoke-AERReport.ps1  Orchestrator (context → parallel collection → render)
 Core/ResourceGraph.ps1       ARG query helper, columnar-safe row expander, ARM batch, aggregators
+Core/Compare.ps1             What changed between two reports
+Core/Anonymize.ps1           Labels in place of names, IDs and addresses
 Collectors/*.ps1             One Get-Aer* function per domain → returns a plain object
 Renderer/
   Dashboard.ps1              Page registry, sidebar nav, per-page HTML scaffolds, document shell
   Export.ps1                 Offline XLSX/PDF generation and native OpenXML/PDF helpers
   Assets/Script.ps1          The single-IIFE vanilla-JS app (tables, charts, diagrams)
-  Assets/Style.ps1           The stylesheet
+  Assets/Style.ps1           The stylesheet, with the light and dark themes
+  Assets/Icons.ps1           The icons (Lucide)
 ```
 
 The flow: **collectors** query Azure and return PowerShell objects → the orchestrator serializes them into `window.AerData` → the **renderer** emits one HTML file per page plus shared `assets/` (style.css, app.js, data.js) → the exporter creates `exports/aer-report.xlsx` and `exports/aer-report.pdf`. The JS reads `AerData` and builds the UI on the client.
@@ -267,32 +283,32 @@ The flow: **collectors** query Azure and return PowerShell objects → the orche
 
 ## 🤝 How to contribute
 
-Contributions are very welcome — new collectors, pages, checks, fixes and docs.
+Contributions are very welcome — new collectors, pages, checks, fixes and docs. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules, the tests and how to release. To report a vulnerability, follow [SECURITY.md](SECURITY.md).
 
 ### Development setup
 
 ```powershell
-git clone https://github.com/TrimTechBr/azure-state-report.git
-cd azure-state-report
+git clone https://github.com/KutiaIO/azure-estate-report.git
+cd azure-estate-report
 Install-Module Az.Accounts, Az.ResourceGraph -Scope CurrentUser
 Connect-AzAccount
-Import-Module ./Aer.psd1 -Force
+Import-Module ./AER.psd1 -Force
 Invoke-AerReport -OutputPath ./output-test   # ./output-test is git-ignored
 ```
 
-> 💡 PowerShell caches imported modules. After editing any `.ps1`, re-run `Import-Module ./Aer.psd1 -Force` (or use a fresh terminal) before regenerating.
+> 💡 PowerShell caches imported modules. After editing any `.ps1`, re-run `Import-Module ./AER.psd1 -Force` (or use a fresh terminal) before regenerating.
 
 ### Branching & PR flow
 
-1. Branch off `develop` (e.g. `feature-xxxx` / `fix-...`).
+1. Branch off `main` (e.g. `feature-xxxx` / `fix-...`).
 2. Make focused commits.
-3. Open a Pull Request into `develop`. Keep PRs scoped to one feature/fix.
+3. Open a Pull Request into `main`. Keep PRs scoped to one feature/fix.
 4. Describe what changed and how you validated it.
 
 ### Adding a new domain section (the pattern)
 
 1. **Collector** — create `Collectors/MyThing.ps1` with `Get-AerMyThing` returning a `[pscustomobject]`.
-2. **Wire it** in `Public/Invoke-AerReport.ps1` (four touch points): the `$collectors` array, the `$collectorFile` switch, the `$data` switch, and the `$reportData` key.
+2. **Wire it** in `Public/Invoke-AERReport.ps1` (four touch points): the `$collectors` array, the `$collectorFile` switch, the `$data` switch, and the `$reportData` key.
 3. **Page** — in `Renderer/Dashboard.ps1`: add a `$script:AerPages` entry, a `navItem` in the sidebar, and an HTML scaffold in `Get-AerPageContent`.
 4. **Render** — in `Renderer/Assets/Script.ps1`: read `d.myThing` and build the UI (reuse `initDataTable`, `renderDonut`, `renderBars`, `setHeader`, `kvGrid`, the cell-pill helpers).
 
@@ -308,7 +324,7 @@ Invoke-AerReport -OutputPath ./output-test   # ./output-test is git-ignored
 - **Validate before committing:**
   ```powershell
   [System.Management.Automation.Language.Parser]::ParseFile('path\to\file.ps1',[ref]$null,[ref]([ref]$errs).Value)
-  Import-Module ./Aer.psd1 -Force; Invoke-AerReport -OutputPath ./output-test
+  Import-Module ./AER.psd1 -Force; Invoke-AerReport -OutputPath ./output-test
   ```
 
 ---
@@ -317,9 +333,10 @@ Invoke-AerReport -OutputPath ./output-test   # ./output-test is git-ignored
 
 - More Network pages (NSG rules, route tables, Azure Firewall, public IPs)
 - Per-category detail pages for additional sections
-- Publish to the PowerShell Gallery
 - Optional CSV export of the collected data
 
 ## 📄 License
 
-MIT © AER contributors. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). By [Kutia](https://kutia.io/en/). Not affiliated with Microsoft.
+
+For a deeper look at monitoring, log category by log category, see the [Azure Observability Report](https://kutiaio.github.io/azure-observability-report/).

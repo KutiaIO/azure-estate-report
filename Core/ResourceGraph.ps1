@@ -59,7 +59,7 @@ function Invoke-AerArmBatch {
         $chunk = $Requests[$i..$end]
         $payload = @{ requests = @($chunk) } | ConvertTo-Json -Depth 5
         try {
-            $resp = Invoke-AzRestMethod -Method POST -Uri "https://management.azure.com/batch?api-version=2020-06-01" -Payload $payload
+            $resp = Invoke-AzRestMethod -Method POST -Path "/batch?api-version=2020-06-01" -Payload $payload
             foreach ($rr in @(($resp.Content | ConvertFrom-Json).responses)) { $out[[string]$rr.name] = $rr }
         } catch { Write-Warning "[Aer.armBatch] $($_.Exception.Message)" }
     }

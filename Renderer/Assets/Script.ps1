@@ -1,3 +1,21 @@
+# Runs in the head, before the first paint, so that a saved choice of theme does not flash.
+function Get-AerThemeJs {
+    return @'
+(function () {
+  var KEY = 'aer-theme', meta = document.querySelector('meta[name="color-scheme"]'), system = matchMedia('(prefers-color-scheme: dark)');
+  function apply(choice) { meta.content = choice === 'light' || choice === 'dark' ? choice : 'light dark'; }
+  try { apply(localStorage.getItem(KEY)); } catch (e) {}
+  document.addEventListener('click', function (event) {
+    if (!event.target.closest('.theme-btn')) return;
+    var preferred = system.matches ? 'dark' : 'light', current = meta.content === 'light dark' ? preferred : meta.content;
+    var next = current === 'dark' ? 'light' : 'dark', choice = next === preferred ? '' : next;
+    apply(choice);
+    try { localStorage.setItem(KEY, choice); } catch (e) {}
+  });
+})();
+'@
+}
+
 function Get-AerAppJs {
     return @'
 (function () {
@@ -12,6 +30,7 @@ function Get-AerAppJs {
   var rel  = d.relationalDatabases || {};
   var meta = d.metadata  || {};
   var tenant = meta.TenantDomain || '';
+  var portal = meta.PortalUrl || 'https://portal.azure.com';
 
   /* ── Helpers ──────────────────────────────────────────────────────── */
   function el(tag, cls, html) {
@@ -30,10 +49,17 @@ function Get-AerAppJs {
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
-  var COLORS = ['#0ea5e9','#6366f1','#22c55e','#f59e0b','#a78bfa',
-                '#34d399','#f472b6','#fb923c','#38bdf8','#4ade80'];
+  var COLORS = ['var(--c1)','var(--c2)','var(--c3)','var(--c4)','var(--c5)','var(--c6)','var(--c7)','var(--c8)'];
 
-  /* ── Theme: dark only (light mode removed; data-theme="dark" is set in HTML) ── */
+  /* Real color of a CSS variable in the current theme, for a picture that leaves the page */
+  function cssColor(name) {
+    var probe = el('span'); probe.style.color = 'var(' + name + ')';
+    document.body.appendChild(probe);
+    var color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  }
+  function fixColors(xml) { return xml.replace(/var\((--[\w-]+)\)/g, function (all, name) { return cssColor(name); }); }
 
   /* ── Sidebar: collapse, groups & menu search ──────────────────────── */
   var sidebarNav = document.getElementById('sidebar-nav');
@@ -42,7 +68,8 @@ function Get-AerAppJs {
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 
   /* whole-sidebar collapse (icon rail), persisted across pages */
-  var sbCollapsed = lsGet('aer-sidebar-collapsed') === '1';
+  var savedSidebar = lsGet('aer-sidebar-collapsed');
+  var sbCollapsed = savedSidebar ? savedSidebar === '1' : matchMedia('(max-width:760px)').matches;
   function applySidebarCollapsed() {
     document.body.classList.toggle('sidebar-collapsed', sbCollapsed);
     var t = document.getElementById('sidebar-toggle');
@@ -106,7 +133,7 @@ function Get-AerAppJs {
   if (errs.length > 0) {
     var errEl = document.getElementById('err-banner');
     if (errEl) errEl.appendChild(el('div', 'warn-banner',
-      '⚠ ' + errs.length + ' collection error(s) — some data may be incomplete. ' +
+      '' + errs.length + ' collection error(s) — some data may be incomplete. ' +
       'Collectors with errors: ' + errs.map(function (e) { return e.Collector; }).join(', ')
     ));
   }
@@ -117,13 +144,12 @@ function Get-AerAppJs {
   var kpiGrid = document.getElementById('kpi-grid');
   if (kpiGrid) {
     [
-      { label:'Management Groups', value:fmt(inv.ManagementGroups), hint:'in tenant hierarchy',         cls:'purple', icon:'⬡' },
-      { label:'Subscriptions',     value:fmt(inv.Subscriptions),    hint:'enabled · scanned',           cls:'blue',   icon:'☁' },
-      { label:'Resource Groups',   value:fmt(inv.TotalResourceGroups), hint:'across all subscriptions', cls:'cyan',   icon:'▦' },
-      { label:'Total Resources',   value:fmt(inv.TotalResources),   hint:'across all subscriptions',    cls:'sky',    icon:'◈' }
+      { label:'Management Groups', value:fmt(inv.ManagementGroups), hint:'in tenant hierarchy',          },
+      { label:'Subscriptions',     value:fmt(inv.Subscriptions),    hint:'enabled · scanned',            },
+      { label:'Resource Groups',   value:fmt(inv.TotalResourceGroups), hint:'across all subscriptions',  },
+      { label:'Total Resources',   value:fmt(inv.TotalResources),   hint:'across all subscriptions',     }
     ].forEach(function (k) {
       kpiGrid.appendChild(el('div', 'kpi-card ' + k.cls,
-        '<div class="kpi-icon">' + k.icon + '</div>' +
         '<div class="kpi-label">' + k.label + '</div>' +
         '<div class="kpi-value">' + k.value + '</div>' +
         '<div class="kpi-hint">' + k.hint + '</div>'
@@ -147,13 +173,13 @@ function Get-AerAppJs {
       var othersCount = rest.reduce(function (acc, x) { return acc + (x.Count || 0); }, 0);
       segs.push({
         name: 'Others (' + rest.length + ' subscription' + (rest.length > 1 ? 's' : '') + ')',
-        count: othersCount, color: '#64748b'
+        count: othersCount, color: 'var(--muted)'
       });
     }
     var offset = 25;
     var circles = segs.map(function (seg) {
       var p = pct(seg.count, total);
-      var o = -offset; offset -= p;
+      var o = offset; offset -= p;
       return '<circle cx="18" cy="18" r="15.9" fill="none" stroke="' + seg.color +
              '" stroke-width="4" stroke-dasharray="' + p + ' ' + (100 - p) +
              '" stroke-dashoffset="' + o + '"/>';
@@ -195,7 +221,7 @@ function Get-AerAppJs {
     total = total || segs.reduce(function (a, s) { return a + (s.count || 0); }, 0) || 1;
     var offset = 25;
     var circles = segs.map(function (s, i) {
-      var p = pct(s.count, total); var o = -offset; offset -= p;
+      var p = pct(s.count, total); var o = offset; offset -= p;
       var color = s.color || COLORS[i % COLORS.length];
       return '<circle cx="18" cy="18" r="15.9" fill="none" stroke="' + color +
         '" stroke-width="4" stroke-dasharray="' + p + ' ' + (100 - p) + '" stroke-dashoffset="' + o + '"/>';
@@ -220,7 +246,6 @@ function Get-AerAppJs {
     var badge = document.getElementById(badgeId);
     if (badge) badge.textContent = fmt(adv.HighImpactCount || 0) + ' High Impact';
     if (!grid) return;
-    var icons  = { Security:'🔒', Reliability:'⚡', Cost:'💰', Performance:'📈', OperationalExcellence:'⭐' };
     var labels = { OperationalExcellence: 'Operational Excellence' };
     grid.innerHTML = '';
     var cats = toArr(adv.ByCategory).filter(function (cat) { return (cat.Count || 0) > 0; });
@@ -228,7 +253,6 @@ function Get-AerAppJs {
     cats.forEach(function (cat) {
       var css = cat.Category === 'OperationalExcellence' ? 'excellence' : cat.Category.toLowerCase();
       grid.appendChild(el('div', 'advisor-cat ' + css,
-        '<div class="advisor-cat-icon">' + (icons[cat.Category] || '•') + '</div>' +
         '<div><div class="advisor-cat-count">' + fmt(cat.Count) + '</div>' +
         '<div class="advisor-cat-label">' + (labels[cat.Category] || cat.Category) + '</div>' +
         '<div class="advisor-cat-sub">recommendations</div></div>'
@@ -262,37 +286,36 @@ function Get-AerAppJs {
   renderListFull('cost-list-ov', toArr(cost.Items), 'cost');
 
   /* ════════════════════════════ HEADERS ═════════════════════════════ */
-  function setHeader(id, icon, title, subtitle, chipsHtml) {
+  function setHeader(id, title, subtitle, chipsHtml) {
     var h = document.getElementById(id);
     if (!h) return;
     h.innerHTML =
-      '<div class="page-header-icon">' + icon + '</div>' +
       '<div><div class="page-header-title">' + title + '</div>' +
       '<div class="page-header-sub">' + subtitle + '</div></div>' +
       '<div class="page-header-chips">' + (chipsHtml || '') + '</div>';
   }
-  setHeader('inv-header', '📦', 'Resource Inventory',
+  setHeader('inv-header', 'Resource Inventory',
     'Complete list of resources across all scanned subscriptions',
     '<span class="chip blue">' + fmt(inv.TotalResources) + ' resources</span>' +
     '<span class="chip good">' + fmt(inv.TotalResourceGroups) + ' resource groups</span>');
-  setHeader('sec-header', '📋', 'General Findings',
+  setHeader('sec-header', 'General Findings',
     'Security, governance and configuration gaps detected across your environment',
     '<span class="chip bad">' + fmt(sec.TotalGaps) + ' findings</span>');
-  setHeader('cost-header', '💰', 'Cost Optimization',
+  setHeader('cost-header', 'Cost Optimization',
     'Orphaned or idle resources that may be incurring unnecessary costs',
     '<span class="chip warn">' + fmt(cost.TotalWastedResources) + ' resources to review</span>');
-  setHeader('adv-header', '⭐', 'Azure Advisor',
+  setHeader('adv-header', 'Azure Advisor',
     'Microsoft recommendations for reliability, security, cost and performance',
     '<span class="chip blue">' + fmt(adv.TotalRecommendations) + ' total</span>');
   var struct = d.structure || {};
   var mgRows = toArr(struct.ManagementGroups);
   var subRows = toArr(struct.Subscriptions);
-  setHeader('cs-header', '🏛️', 'Cloud Structure',
+  setHeader('cs-header', 'Cloud Structure',
     'Management group hierarchy and subscription placement across the tenant',
     '<span class="chip blue">' + fmt(mgRows.length) + ' management groups</span>' +
     '<span class="chip good">' + fmt(subRows.length) + ' subscriptions</span>');
 
-  setHeader('vm-header', '🖥️', 'Virtual Machines',
+  setHeader('vm-header', 'Virtual Machines',
     'Compute inventory across all scanned subscriptions',
     '<span class="chip blue">' + fmt(vm.TotalVMs || 0) + ' VMs</span>');
 
@@ -300,15 +323,15 @@ function Get-AerAppJs {
   var vmTiles = document.getElementById('vm-tiles');
   if (vmTiles) {
     [
-      { icon: '🖥️', label: 'Total VMs',    value: fmt(vm.TotalVMs || 0) },
-      { icon: '🐧', label: 'Linux VMs',    value: fmt(vm.LinuxVMs || 0) },
-      { icon: '🪟', label: 'Windows VMs',  value: fmt(vm.WindowsVMs || 0) },
-      { icon: '⚙',  label: 'Total vCores', value: fmt(vm.TotalvCores || 0) },
-      { icon: '▤',  label: 'Total Memory', value: fmt(vm.TotalMemoryGB || 0), unit: 'GB' },
-      { icon: '▦',  label: 'Total Disk',   value: fmt(vm.TotalDiskGB || 0), unit: 'GB' }
+      { label: 'Total VMs',    value: fmt(vm.TotalVMs || 0) },
+      { label: 'Linux VMs',    value: fmt(vm.LinuxVMs || 0) },
+      { label: 'Windows VMs',  value: fmt(vm.WindowsVMs || 0) },
+      { label: 'Total vCores', value: fmt(vm.TotalvCores || 0) },
+      { label: 'Total Memory', value: fmt(vm.TotalMemoryGB || 0), unit: 'GB' },
+      { label: 'Total Disk',   value: fmt(vm.TotalDiskGB || 0), unit: 'GB' }
     ].forEach(function (t) {
       vmTiles.appendChild(el('div', 'stat-tile',
-        '<div class="stat-tile-label">' + t.icon + ' ' + t.label + '</div>' +
+        '<div class="stat-tile-label">' + t.label + '</div>' +
         '<div class="stat-tile-value">' + t.value + (t.unit ? '<span class="stat-tile-unit">' + t.unit + '</span>' : '') + '</div>'));
     });
   }
@@ -382,6 +405,53 @@ function Get-AerAppJs {
     detail: findingResourcesDetail
   });
 
+  /* ════════════════ CHANGES SINCE AN EARLIER REPORT ════════════════ */
+  (function () {
+    var body = document.getElementById('chg-body');
+    if (!body) return;
+    var chg = d.changes;
+    if (!chg) {
+      setHeader('chg-header', 'Changes', 'What is different since an earlier report', '');
+      body.style.display = 'none';
+      document.getElementById('chg-empty').innerHTML = '<div class="card"><div class="empty-state">This report was not compared with another one. ' +
+        'Run <code>Invoke-AerReport -CompareWith &lt;folder of an earlier report&gt;</code> to see the changes here.</div></div>';
+      return;
+    }
+    function signed(n) { return n > 0 ? '+' + fmt(n) : n < 0 ? '−' + fmt(-n) : 'No change'; }
+    setHeader('chg-header', 'Changes', 'Since the report of ' + esc(chg.PreviousGeneratedAt),
+      '<span class="chip good">' + fmt(chg.Added) + ' added</span><span class="chip bad">' + fmt(chg.Removed) + ' removed</span>' +
+      '<span class="chip warn">' + fmt(chg.Changed) + ' changed</span>');
+    var scope = [];
+    if (toArr(chg.AddedSubscriptions).length) scope.push('Only in this report: ' + toArr(chg.AddedSubscriptions).map(esc).join(', ') + '.');
+    if (toArr(chg.RemovedSubscriptions).length) scope.push('Only in the earlier report: ' + toArr(chg.RemovedSubscriptions).map(esc).join(', ') + '.');
+    if (scope.length) document.getElementById('chg-scope').innerHTML = '<div class="warn-banner">The two reports do not have the same subscriptions, so the totals are not directly comparable. ' + scope.join(' ') + ' The list of resources has only the subscriptions in both.</div>';
+    document.getElementById('chg-tiles').innerHTML = toArr(chg.Metrics).map(function (m) {
+      return '<div class="stat-tile"><div class="stat-tile-label">' + esc(m.Metric) + '</div><div class="stat-tile-value">' + fmt(m.Current) + '</div><div class="stat-tile-sub">' + signed(m.Change) + '</div></div>';
+    }).join('');
+    initSimpleTable({
+      tbodyId: 'chgf-tbody', pagerId: 'chgf-pager', colspan: 5, emptyText: 'No finding changed.', rows: toArr(chg.Findings),
+      renderCells: function (r) { return [esc(r.Title), esc(r.Area), fmt(r.Previous), fmt(r.Current), signed(r.Change)]; }
+    });
+    var kinds = { Added: 'good', Removed: 'bad', Changed: 'warn' };
+    initDataTable({
+      ids: { thead:'chg-thead', tbody:'chg-tbody', colgroup:'chg-colgroup', pager:'chg-pager', tags:'chg-active-filters', search:'chg-global-search' },
+      pageSize: 15, emptyText: 'No resource was added, removed or changed.',
+      data: toArr(chg.Resources).map(function (r) {
+        return { change: r.Change, name: r.Name, type: r.Type, rg: r.ResourceGroup, sub: r.SubscriptionName, loc: r.Location, diff: r.Difference || '', id: r.Id };
+      }),
+      columns: [
+        { key:'change', label:'Change',         width:110, render:function (r) { return '<span class="chip ' + kinds[r.change] + '">' + esc(r.change) + '</span>'; } },
+        { key:'name',   label:'Name',           width:200 },
+        { key:'type',   label:'Type',           width:250, render:function (r) { return monoCell(r.type); } },
+        { key:'diff',   label:'What changed',   width:250 },
+        { key:'rg',     label:'Resource group', width:150 },
+        { key:'sub',    label:'Subscription',   width:170 },
+        { key:'loc',    label:'Region',         width:110 },
+        { key:'portal', label:'', width:100, noFilter:true, render:function (r) { return r.change === 'Removed' ? '' : portalLink(r.id); } }
+      ]
+    });
+  })();
+
   /* Observability recommendations — derived client-side from collected data */
   var obsFindings = [];
   (function () {
@@ -404,7 +474,7 @@ function Get-AerAppJs {
   })();
   var obsSevOrder = { Critical: 0, High: 1, Medium: 2, Low: 3, Info: 4 };
   setBadge('obsfindings', obsFindings.length, 'warn');
-  setHeader('obsf-header', '📈', 'Observability Recommendations',
+  setHeader('obsf-header', 'Observability Recommendations',
     'Monitoring coverage gaps detected across the scanned environment',
     '<span class="chip warn">' + fmt(obsFindings.reduce(function (a, f) { return a + f.count; }, 0)) + ' resources to review</span>');
   initDataTable({
@@ -519,12 +589,12 @@ function Get-AerAppJs {
         html += '<div class="res-detail-section">' +
           '<div class="res-detail-label">Child management groups (' + groups.length + ')</div>' +
           '<div class="pill-row">' + groups.map(function (g) {
-            return '<span class="pill pill-purple">🏛 ' + esc(g) + '</span>';
+            return '<span class="pill pill-purple">' + esc(g) + '</span>';
           }).join('') + '</div></div>';
       }
       var subBody = subs.length
         ? '<div class="pill-row">' + subs.map(function (s) {
-            return '<span class="pill pill-yellow">☁ ' + esc(s) + '</span>';
+            return '<span class="pill pill-yellow">' + esc(s) + '</span>';
           }).join('') + '</div>'
         : '<span class="tags-empty">No subscriptions directly under this management group</span>';
       html += '<div class="res-detail-section">' +
@@ -544,8 +614,8 @@ function Get-AerAppJs {
     detail: function (r) {
       return '<div class="res-detail"><div class="res-detail-section">' +
         '<div class="res-detail-label">Contents</div><div class="pill-row">' +
-          '<span class="pill pill-blue">📁 ' + fmt(r.ResourceGroupCount || 0) + ' resource groups</span>' +
-          '<span class="pill pill-cyan">◈ ' + fmt(r.ResourceCount || 0) + ' resources</span>' +
+          '<span class="pill pill-blue">' + fmt(r.ResourceGroupCount || 0) + ' resource groups</span>' +
+          '<span class="pill pill-cyan">' + fmt(r.ResourceCount || 0) + ' resources</span>' +
         '</div></div></div>';
     }
   });
@@ -615,9 +685,9 @@ function Get-AerAppJs {
 
     /* Inline-styled SVG so the raster/vector export matches without external CSS */
     var palette = {
-      root: { fill: '#0c2c3f', stroke: '#0ea5e9', text: '#7dd3fc', icon: '🏛' },
-      mg:   { fill: '#241d3d', stroke: '#a78bfa', text: '#c4b5fd', icon: '🏛' },
-      sub:  { fill: '#33280f', stroke: '#f59e0b', text: '#fbbf24', icon: '☁' }
+      root: { fill: 'var(--c1-bg)', stroke: 'var(--c1)', text: 'var(--text)' },
+      mg:   { fill: 'var(--c2-bg)', stroke: 'var(--c2)', text: 'var(--text)' },
+      sub:  { fill: 'var(--c4-bg)', stroke: 'var(--warn)', text: 'var(--text)' }
     };
     /* Wrap a label into up to maxLines lines of ~maxChars, ellipsis if it overflows */
     function wrapLabel(text, maxChars, maxLines) {
@@ -639,7 +709,7 @@ function Get-AerAppJs {
       n.children.forEach(function (c) {
         var x1 = n.x + NODE_W / 2, y1 = n.y + NODE_H, x2 = c.x + NODE_W / 2, y2 = c.y, my = (y1 + y2) / 2;
         edges += '<path d="M' + x1 + ' ' + y1 + ' V' + my + ' H' + x2 + ' V' + y2 +
-          '" fill="none" stroke="#3a4a63" stroke-width="1.5"/>';
+          '" fill="none" stroke="var(--line)" stroke-width="1.5"/>';
         draw(c);
       });
       var s = palette[n.type] || palette.mg;
@@ -648,8 +718,8 @@ function Get-AerAppJs {
       var cy = n.y + NODE_H / 2 - ((lines.length - 1) * lineH) / 2 + 4;
       var txt = lines.map(function (ln, li) {
         return '<text x="' + (n.x + NODE_W / 2) + '" y="' + (cy + li * lineH) +
-          '" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="12.5" ' +
-          'font-weight="600" fill="' + s.text + '">' + esc(li === 0 ? s.icon + '  ' + ln : ln) + '</text>';
+          '" text-anchor="middle" font-family="Poppins, Segoe UI, system-ui, sans-serif" font-size="12.5" ' +
+          'font-weight="600" fill="' + s.text + '">' + esc(ln) + '</text>';
       }).join('');
       nodes += '<g>' +
         '<rect x="' + n.x + '" y="' + n.y + '" width="' + NODE_W + '" height="' + NODE_H +
@@ -686,13 +756,13 @@ function Get-AerAppJs {
     function exportTree(type) {
       var clone = svgEl.cloneNode(true);
       clone.setAttribute('width', W); clone.setAttribute('height', H);
-      var xml = new XMLSerializer().serializeToString(clone);
+      var xml = fixColors(new XMLSerializer().serializeToString(clone));
       if (!/xmlns=/.test(xml)) xml = xml.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
       if (type === 'svg') {
         dl('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml), 'cloud-structure.svg');
         return;
       }
-      var bg = (getComputedStyle(document.body).getPropertyValue('--surface') || '').trim() || '#0b1220';
+      var bg = cssColor('--surface');
       var img = new Image();
       img.onload = function () {
         var s = 2, c = document.createElement('canvas');
@@ -748,8 +818,8 @@ function Get-AerAppJs {
     return '<span class="status-pill"><span class="status-dot ' + cls + '"></span>' + esc(s) + '</span>';
   }
   function portalLink(id) {
-    if (!id) return '<span class="cell-muted">—</span>';
-    var url = 'https://portal.azure.com/#@' + encodeURIComponent(tenant) + '/resource' + id + '/overview';
+    if (!id || meta.Anonymized) return '<span class="cell-muted">—</span>';
+    var url = portal + '/#@' + encodeURIComponent(tenant) + '/resource' + id + '/overview';
     return '<a class="portal-btn" href="' + url + '" target="_blank" rel="noopener">↗ Portal</a>';
   }
   function impactBadge(v) {
@@ -825,9 +895,9 @@ function Get-AerAppJs {
     if (!svgEl) return;
     var clone = svgEl.cloneNode(true);
     clone.setAttribute('width', W); clone.setAttribute('height', H);
-    var xml = new XMLSerializer().serializeToString(clone);
+    var xml = fixColors(new XMLSerializer().serializeToString(clone));
     if (!/xmlns=/.test(xml)) xml = xml.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
-    var bg = (getComputedStyle(document.body).getPropertyValue('--surface') || '').trim() || '#0b1220';
+    var bg = cssColor('--surface');
     var img = new Image();
     img.onload = function () {
       var s = 2, c = document.createElement('canvas');
@@ -1259,7 +1329,7 @@ function Get-AerAppJs {
       return '<div class="res-detail">' +
         '<div class="res-detail-section"><div class="res-detail-label">Resource ID</div>' + idBlock(row.id) + '</div>' +
         '<div class="res-detail-section"><div class="res-detail-label">Size</div><div class="pill-row">' +
-          '<span class="pill pill-blue">⚙ ' + fmt(row.vcores) + ' vCores</span>' +
+          '<span class="pill pill-blue">' + fmt(row.vcores) + ' vCores</span>' +
           '<span class="pill pill-cyan">▤ ' + fmt(row.memory) + ' GB RAM</span>' +
           '<span class="pill pill-purple">▦ ' + fmt(row.disk) + ' GB disk</span>' +
         '</div></div>' +
@@ -1271,22 +1341,22 @@ function Get-AerAppJs {
   });
 
   /* ════════════════════════ VM SCALE SETS ═══════════════════════════ */
-  setHeader('vmss-header', '🧩', 'Virtual Machine Scale Sets',
+  setHeader('vmss-header', 'Virtual Machine Scale Sets',
     'Scale set inventory across all scanned subscriptions',
     '<span class="chip blue">' + fmt(vmss.TotalVMSS || 0) + ' scale sets</span>');
 
   var vmssTiles = document.getElementById('vmss-tiles');
   if (vmssTiles) {
     [
-      { icon: '🧩', label: 'Total VMSS',      value: fmt(vmss.TotalVMSS || 0) },
-      { icon: '🐧', label: 'Linux',           value: fmt(vmss.LinuxVMSS || 0) },
-      { icon: '🪟', label: 'Windows',         value: fmt(vmss.WindowsVMSS || 0) },
-      { icon: '🔁', label: 'Uniform',         value: fmt(vmss.UniformVMSS || 0) },
-      { icon: '🔀', label: 'Flexible',        value: fmt(vmss.FlexibleVMSS || 0) },
-      { icon: '🖥️', label: 'Total Instances', value: fmt(vmss.TotalInstances || 0) }
+      { label: 'Total VMSS',      value: fmt(vmss.TotalVMSS || 0) },
+      { label: 'Linux',           value: fmt(vmss.LinuxVMSS || 0) },
+      { label: 'Windows',         value: fmt(vmss.WindowsVMSS || 0) },
+      { label: 'Uniform',         value: fmt(vmss.UniformVMSS || 0) },
+      { label: 'Flexible',        value: fmt(vmss.FlexibleVMSS || 0) },
+      { label: 'Total Instances', value: fmt(vmss.TotalInstances || 0) }
     ].forEach(function (t) {
       vmssTiles.appendChild(el('div', 'stat-tile',
-        '<div class="stat-tile-label">' + t.icon + ' ' + t.label + '</div>' +
+        '<div class="stat-tile-label">' + t.label + '</div>' +
         '<div class="stat-tile-value">' + t.value + (t.unit ? '<span class="stat-tile-unit">' + t.unit + '</span>' : '') + '</div>'));
     });
   }
@@ -1356,7 +1426,7 @@ function Get-AerAppJs {
   });
 
   /* ════════════════════════════ DATABASES ═══════════════════════════ */
-  setHeader('db-header', '🛢️', 'Database Services',
+  setHeader('db-header', 'Database Services',
     'Managed database, cache and analytics services across all scanned subscriptions',
     '<span class="chip blue">' + fmt(db.TotalServices || 0) + ' services</span>' +
     '<span class="chip good">' + fmt(db.DistinctTypes || 0) + ' service types</span>');
@@ -1364,20 +1434,20 @@ function Get-AerAppJs {
   var dbTiles = document.getElementById('db-tiles');
   if (dbTiles) {
     [
-      { icon: '🛢️', label: 'Total Services', value: fmt(db.TotalServices || 0) },
-      { icon: '🗄️', label: 'Relational',     value: fmt(db.Relational || 0) },
-      { icon: '🌐', label: 'NoSQL',          value: fmt(db.NoSQL || 0) },
-      { icon: '⚡', label: 'Cache',          value: fmt(db.Cache || 0) },
-      { icon: '📈', label: 'Analytics',      value: fmt(db.Analytics || 0) },
-      { icon: '🧱', label: 'Table Storage',  value: fmt(db.TableStorage || 0) }
+      { label: 'Total Services', value: fmt(db.TotalServices || 0) },
+      { label: 'Relational',     value: fmt(db.Relational || 0) },
+      { label: 'NoSQL',          value: fmt(db.NoSQL || 0) },
+      { label: 'Cache',          value: fmt(db.Cache || 0) },
+      { label: 'Analytics',      value: fmt(db.Analytics || 0) },
+      { label: 'Table Storage',  value: fmt(db.TableStorage || 0) }
     ].forEach(function (t) {
       dbTiles.appendChild(el('div', 'stat-tile',
-        '<div class="stat-tile-label">' + t.icon + ' ' + t.label + '</div>' +
+        '<div class="stat-tile-label">' + t.label + '</div>' +
         '<div class="stat-tile-value">' + t.value + '</div>'));
     });
   }
 
-  var dbCatColors = { Relational: '#0ea5e9', NoSQL: '#a78bfa', Cache: '#f59e0b', Analytics: '#22d3ee' };
+  var dbCatColors = { Relational: 'var(--c1)', NoSQL: 'var(--c2)', Cache: 'var(--warn)', Analytics: 'var(--c5)' };
   renderDonut('db-chart-category', toArr(db.ByCategory).map(function (c) {
     return { name: c.Category, count: c.Count || 0, color: dbCatColors[c.Category] };
   }));
@@ -1387,7 +1457,7 @@ function Get-AerAppJs {
   renderBars('db-chart-redis',  toArr(db.RedisFamilies),  'Tier',   'Count');
 
   /* ════════════════════════ RELATIONAL DATABASES ════════════════════ */
-  setHeader('rel-header', '🗄️', 'Relational Databases',
+  setHeader('rel-header', 'Relational Databases',
     'Relational database services across all scanned subscriptions',
     '<span class="chip blue">' + fmt(rel.TotalRelational || 0) + ' resources</span>');
 
@@ -1395,15 +1465,15 @@ function Get-AerAppJs {
   var relTiles = document.getElementById('rel-tiles');
   if (relTiles) {
     [
-      { icon: '🗃️', label: 'SQL Database',          value: fmt(relCounts.SqlDatabase || 0) },
-      { icon: '🛡️', label: 'SQL Managed Instance',  value: fmt(relCounts.SqlManagedInstance || 0) },
-      { icon: '🖥️', label: 'SQL on VM',             value: fmt(relCounts.SqlOnVm || 0) },
-      { icon: '🐘', label: 'PostgreSQL Flexible',   value: fmt(relCounts.PostgresFlexible || 0) },
-      { icon: '🐬', label: 'MySQL Flexible',        value: fmt(relCounts.MysqlFlexible || 0) },
-      { icon: '🌌', label: 'Cosmos for PostgreSQL', value: fmt(relCounts.CosmosPostgres || 0) }
+      { label: 'SQL Database',          value: fmt(relCounts.SqlDatabase || 0) },
+      { label: 'SQL Managed Instance',  value: fmt(relCounts.SqlManagedInstance || 0) },
+      { label: 'SQL on VM',             value: fmt(relCounts.SqlOnVm || 0) },
+      { label: 'PostgreSQL Flexible',   value: fmt(relCounts.PostgresFlexible || 0) },
+      { label: 'MySQL Flexible',        value: fmt(relCounts.MysqlFlexible || 0) },
+      { label: 'Cosmos for PostgreSQL', value: fmt(relCounts.CosmosPostgres || 0) }
     ].forEach(function (t) {
       relTiles.appendChild(el('div', 'stat-tile',
-        '<div class="stat-tile-label">' + t.icon + ' ' + t.label + '</div>' +
+        '<div class="stat-tile-label">' + t.label + '</div>' +
         '<div class="stat-tile-value">' + t.value + '</div>'));
     });
   }
@@ -1512,7 +1582,7 @@ function Get-AerAppJs {
       if (t.indexOf('Managed Instance') !== -1) {
         var dbs = toArr(row.databases);
         var body = dbs.length
-          ? '<div class="pill-row">' + dbs.map(function (dn) { return '<span class="pill pill-blue">🗄 ' + esc(dn) + '</span>'; }).join('') + '</div>'
+          ? '<div class="pill-row">' + dbs.map(function (dn) { return '<span class="pill pill-blue">' + esc(dn) + '</span>'; }).join('') + '</div>'
           : '<span class="tags-empty">No databases</span>';
         html += '<div class="res-detail-section"><div class="res-detail-label">Databases (' + dbs.length + ')</div>' + body + '</div>';
       }
@@ -1527,13 +1597,13 @@ function Get-AerAppJs {
   var ds = d.dataServices || {};
   function renderServicePage(cfg) {
     var data = cfg.data || {};
-    setHeader(cfg.prefix + '-header', cfg.icon, cfg.title, cfg.subtitle,
+    setHeader(cfg.prefix + '-header', cfg.title, cfg.subtitle,
       '<span class="chip blue">' + fmt(data.Total || 0) + ' resources</span>');
     var tilesEl = document.getElementById(cfg.prefix + '-tiles');
     if (tilesEl) {
       (cfg.tiles || []).forEach(function (t) {
         tilesEl.appendChild(el('div', 'stat-tile',
-          '<div class="stat-tile-label">' + t.icon + ' ' + t.label + '</div>' +
+          '<div class="stat-tile-label">' + t.label + '</div>' +
           '<div class="stat-tile-value">' + fmt(t.value || 0) + '</div>'));
       });
     }
@@ -1572,43 +1642,43 @@ function Get-AerAppJs {
   }
 
   var nosqlC = (ds.NoSQL || {}).Counts || {};
-  renderServicePage({ prefix: 'nosql', icon: '🌐', title: 'NoSQL Databases',
+  renderServicePage({ prefix: 'nosql', title: 'NoSQL Databases',
     subtitle: 'NoSQL database services across all scanned subscriptions', data: ds.NoSQL,
     tiles: [
-      { icon: '🪐', label: 'Cosmos DB',   value: nosqlC.CosmosDb || 0 },
-      { icon: '🌐', label: 'Total NoSQL', value: (ds.NoSQL || {}).Total || 0 }
+      { label: 'Cosmos DB',   value: nosqlC.CosmosDb || 0 },
+      { label: 'Total NoSQL', value: (ds.NoSQL || {}).Total || 0 }
     ] });
 
   var cacheC = (ds.Cache || {}).Counts || {};
-  renderServicePage({ prefix: 'cache', icon: '⚡', title: 'Cache',
+  renderServicePage({ prefix: 'cache', title: 'Cache',
     subtitle: 'In-memory cache services across all scanned subscriptions', data: ds.Cache,
     tiles: [
-      { icon: '⚡', label: 'Cache for Redis',            value: cacheC.Redis || 0 },
-      { icon: '🚀', label: 'Managed Redis (Enterprise)', value: cacheC.RedisEnterprise || 0 },
-      { icon: '⚡', label: 'Total Cache',                value: (ds.Cache || {}).Total || 0 }
+      { label: 'Cache for Redis',            value: cacheC.Redis || 0 },
+      { label: 'Managed Redis (Enterprise)', value: cacheC.RedisEnterprise || 0 },
+      { label: 'Total Cache',                value: (ds.Cache || {}).Total || 0 }
     ] });
 
   var anC = (ds.Analytics || {}).Counts || {};
-  renderServicePage({ prefix: 'analytics', icon: '📈', title: 'Analytics',
+  renderServicePage({ prefix: 'analytics', title: 'Analytics',
     subtitle: 'Analytics and big-data services across all scanned subscriptions', data: ds.Analytics,
     tiles: [
-      { icon: '🛰️', label: 'Synapse',           value: anC.Synapse || 0 },
-      { icon: '🔬', label: 'Data Explorer',     value: anC.DataExplorer || 0 },
-      { icon: '🧮', label: 'Databricks',        value: anC.Databricks || 0 },
-      { icon: '📊', label: 'Analysis Services', value: anC.AnalysisServices || 0 },
-      { icon: '🐘', label: 'HDInsight',         value: anC.HDInsight || 0 },
-      { icon: '📈', label: 'Total Analytics',   value: (ds.Analytics || {}).Total || 0 }
+      { label: 'Synapse',           value: anC.Synapse || 0 },
+      { label: 'Data Explorer',     value: anC.DataExplorer || 0 },
+      { label: 'Databricks',        value: anC.Databricks || 0 },
+      { label: 'Analysis Services', value: anC.AnalysisServices || 0 },
+      { label: 'HDInsight',         value: anC.HDInsight || 0 },
+      { label: 'Total Analytics',   value: (ds.Analytics || {}).Total || 0 }
     ] });
 
-  renderServicePage({ prefix: 'table', icon: '🧱', title: 'Table Storage',
+  renderServicePage({ prefix: 'table', title: 'Table Storage',
     subtitle: 'Table-capable storage accounts across all scanned subscriptions', data: ds.TableStorage,
     tiles: [
-      { icon: '🧱', label: 'Table Storage accounts', value: (ds.TableStorage || {}).Total || 0 }
+      { label: 'Table Storage accounts', value: (ds.TableStorage || {}).Total || 0 }
     ] });
 
   /* ════════════════════════════ APPLICATIONS ════════════════════════ */
   var app = d.applications || {};
-  setHeader('app-header', '🚀', 'Application Services',
+  setHeader('app-header', 'Application Services',
     'Application, container and integration services across all scanned subscriptions',
     '<span class="chip blue">' + fmt(app.TotalServices || 0) + ' services</span>' +
     '<span class="chip good">' + fmt(app.DistinctTypes || 0) + ' service types</span>');
@@ -1616,20 +1686,20 @@ function Get-AerAppJs {
   var appTiles = document.getElementById('app-tiles');
   if (appTiles) {
     [
-      { icon: '🚀', label: 'Total Services',    value: fmt(app.TotalServices || 0) },
-      { icon: '🌐', label: 'Web / App Service', value: fmt(app.Web || 0) },
-      { icon: '⚙️', label: 'Functions & Logic', value: fmt(app.Functions || 0) },
-      { icon: '📦', label: 'Containers',        value: fmt(app.Containers || 0) },
-      { icon: '🔌', label: 'API & Integration', value: fmt(app.Integration || 0) },
-      { icon: '☸',  label: 'AKS clusters',      value: fmt(app.Aks || 0) }
+      { label: 'Total Services',    value: fmt(app.TotalServices || 0) },
+      { label: 'Web / App Service', value: fmt(app.Web || 0) },
+      { label: 'Functions & Logic', value: fmt(app.Functions || 0) },
+      { label: 'Containers',        value: fmt(app.Containers || 0) },
+      { label: 'API & Integration', value: fmt(app.Integration || 0) },
+      { label: 'AKS clusters',      value: fmt(app.Aks || 0) }
     ].forEach(function (t) {
       appTiles.appendChild(el('div', 'stat-tile',
-        '<div class="stat-tile-label">' + t.icon + ' ' + t.label + '</div>' +
+        '<div class="stat-tile-label">' + t.label + '</div>' +
         '<div class="stat-tile-value">' + t.value + '</div>'));
     });
   }
 
-  var appCatColors = { 'Web / App Service': '#0ea5e9', 'Functions & Logic': '#a78bfa', 'Containers': '#22d3ee', 'API & Integration': '#f59e0b' };
+  var appCatColors = { 'Web / App Service': 'var(--c1)', 'Functions & Logic': 'var(--c2)', 'Containers': 'var(--c5)', 'API & Integration': 'var(--warn)' };
   renderDonut('app-chart-category', toArr(app.ByCategory).map(function (c) {
     return { name: c.Category, count: c.Count || 0, color: appCatColors[c.Category] };
   }));
@@ -1641,64 +1711,64 @@ function Get-AerAppJs {
   /* ════════════════ APPLICATION SERVICES — per-category pages ════════ */
   var apps = d.applicationServices || {};
   var wC = (apps.Web || {}).Counts || {};
-  renderServicePage({ prefix: 'webapps', icon: '🌐', title: 'Web / App Services',
+  renderServicePage({ prefix: 'webapps', title: 'Web / App Services',
     subtitle: 'Web apps, plans and hosting across all scanned subscriptions', data: apps.Web,
     tiles: [
-      { icon: '🌐', label: 'Web App',                value: wC.WebApp || 0 },
-      { icon: '🐳', label: 'Web App for Containers',  value: wC.WebAppContainers || 0 },
-      { icon: '📋', label: 'App Service Plan',        value: wC.AppServicePlan || 0 },
-      { icon: '🏛️', label: 'App Service Env',         value: wC.Ase || 0 },
-      { icon: '📄', label: 'Static Web App',          value: wC.StaticWebApp || 0 },
-      { icon: '🌐', label: 'Total',                   value: (apps.Web || {}).Total || 0 }
+      { label: 'Web App',                value: wC.WebApp || 0 },
+      { label: 'Web App for Containers',  value: wC.WebAppContainers || 0 },
+      { label: 'App Service Plan',        value: wC.AppServicePlan || 0 },
+      { label: 'App Service Env',         value: wC.Ase || 0 },
+      { label: 'Static Web App',          value: wC.StaticWebApp || 0 },
+      { label: 'Total',                   value: (apps.Web || {}).Total || 0 }
     ] });
 
   var fC = (apps.Functions || {}).Counts || {};
-  renderServicePage({ prefix: 'functions', icon: '⚙️', title: 'Functions & Logic Apps',
+  renderServicePage({ prefix: 'functions', title: 'Functions & Logic Apps',
     subtitle: 'Function apps and logic apps across all scanned subscriptions', data: apps.Functions,
     tiles: [
-      { icon: '⚡', label: 'Function App',            value: fC.FunctionApp || 0 },
-      { icon: '🔁', label: 'Logic App (Standard)',    value: fC.LogicStandard || 0 },
-      { icon: '🔂', label: 'Logic App (Consumption)', value: fC.LogicConsumption || 0 },
-      { icon: '⚙️', label: 'Total',                   value: (apps.Functions || {}).Total || 0 }
+      { label: 'Function App',            value: fC.FunctionApp || 0 },
+      { label: 'Logic App (Standard)',    value: fC.LogicStandard || 0 },
+      { label: 'Logic App (Consumption)', value: fC.LogicConsumption || 0 },
+      { label: 'Total',                   value: (apps.Functions || {}).Total || 0 }
     ] });
 
   var cC = (apps.Containers || {}).Counts || {};
-  renderServicePage({ prefix: 'containers', icon: '📦', title: 'Containers',
+  renderServicePage({ prefix: 'containers', title: 'Containers',
     subtitle: 'Container services (excluding AKS) across all scanned subscriptions', data: apps.Containers,
     tiles: [
-      { icon: '📦', label: 'Container Apps',        value: cC.ContainerApps || 0 },
-      { icon: '🌐', label: 'Container Apps Env',    value: cC.ContainerAppsEnv || 0 },
-      { icon: '📥', label: 'Container Instances',   value: cC.ContainerInstances || 0 },
-      { icon: '🗃️', label: 'Container Registry',    value: cC.ContainerRegistry || 0 },
-      { icon: '🧬', label: 'Service Fabric',        value: cC.ServiceFabric || 0 },
-      { icon: '📦', label: 'Total',                 value: (apps.Containers || {}).Total || 0 }
+      { label: 'Container Apps',        value: cC.ContainerApps || 0 },
+      { label: 'Container Apps Env',    value: cC.ContainerAppsEnv || 0 },
+      { label: 'Container Instances',   value: cC.ContainerInstances || 0 },
+      { label: 'Container Registry',    value: cC.ContainerRegistry || 0 },
+      { label: 'Service Fabric',        value: cC.ServiceFabric || 0 },
+      { label: 'Total',                 value: (apps.Containers || {}).Total || 0 }
     ] });
 
   var iC = (apps.Integration || {}).Counts || {};
-  renderServicePage({ prefix: 'integration', icon: '🔌', title: 'API & Integration',
+  renderServicePage({ prefix: 'integration', title: 'API & Integration',
     subtitle: 'API and integration services across all scanned subscriptions', data: apps.Integration,
     tiles: [
-      { icon: '🔌', label: 'API Management', value: iC.ApiManagement || 0 },
-      { icon: '🔌', label: 'Total',          value: (apps.Integration || {}).Total || 0 }
+      { label: 'API Management', value: iC.ApiManagement || 0 },
+      { label: 'Total',          value: (apps.Integration || {}).Total || 0 }
     ] });
 
-  renderServicePage({ prefix: 'aks', icon: '☸', title: 'AKS Clusters',
+  renderServicePage({ prefix: 'aks', title: 'AKS Clusters',
     subtitle: 'Azure Kubernetes Service clusters across all scanned subscriptions', data: apps.Aks,
     tiles: [
-      { icon: '☸', label: 'AKS clusters', value: (apps.Aks || {}).Total || 0 }
+      { label: 'AKS clusters', value: (apps.Aks || {}).Total || 0 }
     ] });
 
   /* ════════ NETWORK / OBSERVABILITY / GOVERNANCE / SECURITY overviews ═ */
   function renderOverviewPage(cfg) {
     var data = cfg.data || {};
     var cats = toArr(data.Categories);
-    setHeader(cfg.prefix + '-header', cfg.icon, cfg.title, cfg.subtitle,
+    setHeader(cfg.prefix + '-header', cfg.title, cfg.subtitle,
       '<span class="chip blue">' + fmt(data.Total || 0) + ' resources</span>' +
       '<span class="chip good">' + fmt(data.DistinctTypes || 0) + ' types</span>');
     var tilesEl = document.getElementById(cfg.prefix + '-tiles');
     if (tilesEl) {
       tilesEl.appendChild(el('div', 'stat-tile',
-        '<div class="stat-tile-label">' + cfg.icon + ' Total</div><div class="stat-tile-value">' + fmt(data.Total || 0) + '</div>'));
+        '<div class="stat-tile-label">Total</div><div class="stat-tile-value">' + fmt(data.Total || 0) + '</div>'));
       cats.forEach(function (c) {
         var ic = (cfg.icons && cfg.icons[c.Category]) || '•';
         tilesEl.appendChild(el('div', 'stat-tile',
@@ -1715,43 +1785,43 @@ function Get-AerAppJs {
   /* Network — custom overview (counts + IP usage + DNS + balancers) */
   var net = d.network || {};
   var nc = net.Counts || {};
-  setHeader('network-header', '🔗', 'Network',
+  setHeader('network-header', 'Network',
     'Networking resources across all scanned subscriptions',
     '<span class="chip blue">' + fmt(nc.Vnet || 0) + ' VNets</span>' +
     '<span class="chip good">' + fmt(nc.Subnets || 0) + ' subnets</span>');
   var netTilesEl = document.getElementById('network-tiles');
   if (netTilesEl) {
     [
-      { icon: '🔷', label: 'VNets',               value: nc.Vnet },
-      { icon: '🧩', label: 'Subnets',             value: nc.Subnets },
-      { icon: '🔀', label: 'Peerings',            value: nc.Peerings },
-      { icon: '🚪', label: 'Gateways',            value: nc.Gateways },
-      { icon: '🛤️', label: 'ExpressRoute',        value: nc.ExpressRoute },
-      { icon: '🔌', label: 'Private Endpoints',   value: nc.PrivateEndpoints },
-      { icon: '🚦', label: 'Application Gateway',  value: nc.AppGateway },
-      { icon: '🚪', label: 'Front Door',          value: nc.FrontDoor },
-      { icon: '🗺️', label: 'Traffic Manager',     value: nc.TrafficManager },
-      { icon: '⚖️', label: 'Load Balancer',       value: nc.LoadBalancer },
-      { icon: '🛡️', label: 'Azure Firewall',      value: nc.AzureFirewall },
-      { icon: '🔒', label: 'NSG',                 value: nc.Nsg },
-      { icon: '🌐', label: 'Public IP',           value: nc.PublicIp },
-      { icon: '🧭', label: 'Route Tables',        value: nc.RouteTables },
-      { icon: '🛡️', label: 'DDoS Protection',     value: nc.DdosPlans }
+      { label: 'VNets',               value: nc.Vnet },
+      { label: 'Subnets',             value: nc.Subnets },
+      { label: 'Peerings',            value: nc.Peerings },
+      { label: 'Gateways',            value: nc.Gateways },
+      { label: 'ExpressRoute',        value: nc.ExpressRoute },
+      { label: 'Private Endpoints',   value: nc.PrivateEndpoints },
+      { label: 'Application Gateway',  value: nc.AppGateway },
+      { label: 'Front Door',          value: nc.FrontDoor },
+      { label: 'Traffic Manager',     value: nc.TrafficManager },
+      { label: 'Load Balancer',       value: nc.LoadBalancer },
+      { label: 'Azure Firewall',      value: nc.AzureFirewall },
+      { label: 'NSG',                 value: nc.Nsg },
+      { label: 'Public IP',           value: nc.PublicIp },
+      { label: 'Route Tables',        value: nc.RouteTables },
+      { label: 'DDoS Protection',     value: nc.DdosPlans }
     ].forEach(function (t) {
       netTilesEl.appendChild(el('div', 'stat-tile',
-        '<div class="stat-tile-label">' + t.icon + ' ' + t.label + '</div>' +
+        '<div class="stat-tile-label">' + t.label + '</div>' +
         '<div class="stat-tile-value">' + fmt(t.value || 0) + '</div>'));
     });
   }
   var ipu = net.IpUsage || {};
   renderDonut('network-chart-ip', [
-    { name: 'Occupied (used + reserved)', count: ipu.Occupied || 0, color: '#f59e0b' },
-    { name: 'Free', count: ipu.Free || 0, color: '#22c55e' }
+    { name: 'Occupied (used + reserved)', count: ipu.Occupied || 0, color: 'var(--warn)' },
+    { name: 'Free', count: ipu.Free || 0, color: 'var(--good)' }
   ], null, (ipu.PercentUsed != null ? ipu.PercentUsed : 0) + '%');
   var ndns = net.Dns || {};
   renderDonut('network-chart-dns', [
-    { name: 'Public zones',  count: ndns.Public || 0,  color: '#0ea5e9' },
-    { name: 'Private zones', count: ndns.Private || 0, color: '#a78bfa' }
+    { name: 'Public zones',  count: ndns.Public || 0,  color: 'var(--c1)' },
+    { name: 'Private zones', count: ndns.Private || 0, color: 'var(--c2)' }
   ]);
   renderBars('network-chart-balancers', toArr(net.Balancers), 'Type', 'Count');
 
@@ -1761,21 +1831,21 @@ function Get-AerAppJs {
   var diag = d.diagnosticSettings || {};
   var dc = diag.Summary || {}, amaC = obs.AmaCoverage || {}, aiC = obs.AppInsightsCoverage || {};
   function pctTxt(v) { return (v === null || v === undefined) ? '—' : v + '%'; }
-  setHeader('obs-header', '📈', 'Observability',
+  setHeader('obs-header', 'Observability',
     'Monitoring, logging and alerting coverage across all scanned subscriptions',
     '<span class="chip blue">' + fmt(obs.Total || 0) + ' resources</span>');
 
   var obsKpis = document.getElementById('obs-kpis');
   if (obsKpis) {
     [
-      { icon: '🛡️', label: 'Diag Settings Coverage', value: pctTxt(dc.Percent), sub: fmt(dc.Enabled || 0) + ' / ' + fmt(dc.Evaluated || 0) + ' resources' },
-      { icon: '📦', label: 'Subscriptions Evaluated', value: fmt(obs.SubscriptionsEvaluated || 0), sub: 'in this report' },
-      { icon: '📊', label: 'Log Analytics Workspaces', value: fmt(obs.Workspaces || 0), sub: 'log destinations' },
-      { icon: '🖥️', label: 'VM / Arc with AMA', value: pctTxt(amaC.Percent), sub: fmt(amaC.WithAma || 0) + ' / ' + fmt(amaC.Machines || 0) + ' machines' },
-      { icon: '🔭', label: 'App Insights Coverage', value: pctTxt(aiC.Percent), sub: fmt(aiC.Covered || 0) + ' / ' + fmt(aiC.Apps || 0) + ' apps' }
+      { label: 'Diag Settings Coverage', value: pctTxt(dc.Percent), sub: fmt(dc.Enabled || 0) + ' / ' + fmt(dc.Evaluated || 0) + ' resources' },
+      { label: 'Subscriptions Evaluated', value: fmt(obs.SubscriptionsEvaluated || 0), sub: 'in this report' },
+      { label: 'Log Analytics Workspaces', value: fmt(obs.Workspaces || 0), sub: 'log destinations' },
+      { label: 'VM / Arc with AMA', value: pctTxt(amaC.Percent), sub: fmt(amaC.WithAma || 0) + ' / ' + fmt(amaC.Machines || 0) + ' machines' },
+      { label: 'App Insights Coverage', value: pctTxt(aiC.Percent), sub: fmt(aiC.Covered || 0) + ' / ' + fmt(aiC.Apps || 0) + ' apps' }
     ].forEach(function (t) {
       obsKpis.appendChild(el('div', 'stat-tile',
-        '<div class="stat-tile-label">' + t.icon + ' ' + t.label + '</div>' +
+        '<div class="stat-tile-label">' + t.label + '</div>' +
         '<div class="stat-tile-value">' + t.value + '</div>' +
         '<div class="stat-tile-sub">' + t.sub + '</div>'));
     });
@@ -1789,7 +1859,7 @@ function Get-AerAppJs {
     if (!rows.length) { wrap.innerHTML = '<div class="empty-state">No diagnosable resources found.</div>'; return; }
     wrap.innerHTML = rows.map(function (r) {
       var p = (r.Percent === null || r.Percent === undefined) ? 0 : r.Percent;
-      var color = p >= 80 ? '#22c55e' : (p >= 50 ? '#f59e0b' : '#ef4444');
+      var color = p >= 80 ? 'var(--good)' : (p >= 50 ? 'var(--warn)' : 'var(--bad)');
       return '<div class="bar-item">' +
         '<span class="bar-label" title="' + esc(r.Subscription) + '">' + esc(r.Subscription) + '</span>' +
         '<div class="bar-track"><div class="bar-fill" style="width:' + p + '%;background:' + color + '"></div></div>' +
@@ -1802,25 +1872,25 @@ function Get-AerAppJs {
   var obsTiles = document.getElementById('obs-tiles');
   if (obsTiles) {
     [
-      { icon: '🔭', label: 'Application Insights', value: oCounts.AppInsights },
-      { icon: '📥', label: 'Data Collection Rules', value: oCounts.DataCollectionRules },
-      { icon: '🛰️', label: 'Data Collection Endpoints', value: oCounts.DataCollectionEndpoints },
-      { icon: '🔔', label: 'Action Groups', value: oCounts.ActionGroups },
-      { icon: '🚨', label: 'Alert Rules', value: oCounts.AlertRules },
-      { icon: '📓', label: 'Workbooks', value: oCounts.Workbooks },
-      { icon: '📺', label: 'Dashboards', value: oCounts.Dashboards },
-      { icon: '📈', label: 'Managed Grafana', value: oCounts.Grafana },
-      { icon: '⚙️', label: 'Automation Accounts', value: oCounts.AutomationAccounts }
+      { label: 'Application Insights', value: oCounts.AppInsights },
+      { label: 'Data Collection Rules', value: oCounts.DataCollectionRules },
+      { label: 'Data Collection Endpoints', value: oCounts.DataCollectionEndpoints },
+      { label: 'Action Groups', value: oCounts.ActionGroups },
+      { label: 'Alert Rules', value: oCounts.AlertRules },
+      { label: 'Workbooks', value: oCounts.Workbooks },
+      { label: 'Dashboards', value: oCounts.Dashboards },
+      { label: 'Managed Grafana', value: oCounts.Grafana },
+      { label: 'Automation Accounts', value: oCounts.AutomationAccounts }
     ].forEach(function (t) {
       obsTiles.appendChild(el('div', 'stat-tile',
-        '<div class="stat-tile-label">' + t.icon + ' ' + t.label + '</div>' +
+        '<div class="stat-tile-label">' + t.label + '</div>' +
         '<div class="stat-tile-value">' + fmt(t.value || 0) + '</div>'));
     });
   }
 
   /* ════════════════════════ DIAGNOSTIC SETTINGS ═════════════════════ */
   var diagSum = diag.Summary || {};
-  setHeader('diag-header', '🩺', 'Diagnostic Settings',
+  setHeader('diag-header', 'Diagnostic Settings',
     'Per-resource diagnostic settings, destinations and log/metric categories',
     '<span class="chip blue">' + fmt(diagSum.Evaluated || 0) + ' evaluated</span>' +
     '<span class="chip good">' + fmt(diagSum.Enabled || 0) + ' enabled</span>');
@@ -1828,13 +1898,13 @@ function Get-AerAppJs {
   if (diagCards) {
     var diagCov = (diagSum.Percent === null || diagSum.Percent === undefined) ? '—' : diagSum.Percent + '%';
     [
-      { icon: '📦', label: 'Total Azure Resources',  value: fmt(diagSum.TotalResources || 0), sub: 'all resource types' },
-      { icon: '🩺', label: 'Diagnosable Resources',  value: fmt(diagSum.Evaluated || 0),      sub: 'support diag settings' },
-      { icon: '✅', label: 'With Diagnostic Settings', value: fmt(diagSum.Enabled || 0),       sub: 'forwarding logs/metrics' },
-      { icon: '🛡️', label: 'Coverage',               value: diagCov,                          sub: fmt(diagSum.Enabled || 0) + ' / ' + fmt(diagSum.Evaluated || 0) }
+      { label: 'Total Azure Resources',  value: fmt(diagSum.TotalResources || 0), sub: 'all resource types' },
+      { label: 'Diagnosable Resources',  value: fmt(diagSum.Evaluated || 0),      sub: 'support diag settings' },
+      { label: 'With Diagnostic Settings', value: fmt(diagSum.Enabled || 0),       sub: 'forwarding logs/metrics' },
+      { label: 'Coverage',               value: diagCov,                          sub: fmt(diagSum.Enabled || 0) + ' / ' + fmt(diagSum.Evaluated || 0) }
     ].forEach(function (t) {
       diagCards.appendChild(el('div', 'stat-tile',
-        '<div class="stat-tile-label">' + t.icon + ' ' + t.label + '</div>' +
+        '<div class="stat-tile-label">' + t.label + '</div>' +
         '<div class="stat-tile-value">' + t.value + '</div>' +
         '<div class="stat-tile-sub">' + t.sub + '</div>'));
     });
@@ -1905,21 +1975,21 @@ function Get-AerAppJs {
   /* ════════════════════ AMA & DATA COLLECTION (DCR/DCE) ══════════════ */
   var dcData = d.dataCollection || {};
   var dcCounts = dcData.Counts || {};
-  setHeader('dcr-header', '🛰️', 'AMA & Data Collection',
+  setHeader('dcr-header', 'AMA & Data Collection',
     'Azure Monitor Agent, Data Collection Rules, associations and endpoints',
     '<span class="chip blue">' + fmt(dcCounts.Dcr || 0) + ' DCRs</span>' +
     '<span class="chip good">' + fmt(dcCounts.MachinesWithAma || 0) + ' / ' + fmt(dcCounts.Machines || 0) + ' with AMA</span>');
   var dcCards = document.getElementById('dcr-cards');
   if (dcCards) {
     [
-      { icon: '📐', label: 'Data Collection Rules',     value: fmt(dcCounts.Dcr || 0),             sub: 'DCRs' },
-      { icon: '🔌', label: 'Data Collection Endpoints', value: fmt(dcCounts.Dce || 0),             sub: 'DCEs' },
-      { icon: '🖥️', label: 'Machines',                  value: fmt(dcCounts.Machines || 0),        sub: 'VM + Arc' },
-      { icon: '🛰️', label: 'Machines with AMA',         value: fmt(dcCounts.MachinesWithAma || 0), sub: 'agent installed' },
-      { icon: '🔗', label: 'DCR Associations',          value: fmt(dcCounts.Associations || 0),    sub: 'machine ↔ DCR' }
+      { label: 'Data Collection Rules',     value: fmt(dcCounts.Dcr || 0),             sub: 'DCRs' },
+      { label: 'Data Collection Endpoints', value: fmt(dcCounts.Dce || 0),             sub: 'DCEs' },
+      { label: 'Machines',                  value: fmt(dcCounts.Machines || 0),        sub: 'VM + Arc' },
+      { label: 'Machines with AMA',         value: fmt(dcCounts.MachinesWithAma || 0), sub: 'agent installed' },
+      { label: 'DCR Associations',          value: fmt(dcCounts.Associations || 0),    sub: 'machine ↔ DCR' }
     ].forEach(function (t) {
       dcCards.appendChild(el('div', 'stat-tile',
-        '<div class="stat-tile-label">' + t.icon + ' ' + t.label + '</div>' +
+        '<div class="stat-tile-label">' + t.label + '</div>' +
         '<div class="stat-tile-value">' + t.value + '</div>' +
         '<div class="stat-tile-sub">' + t.sub + '</div>'));
     });
@@ -1987,20 +2057,20 @@ function Get-AerAppJs {
       dcrShown.forEach(function (n, i) { n._y = colY(i); posD[n.id] = n; });
       destShown.forEach(function (n, i) { n._y = colY(i); posT[n.id] = n; });
 
-      var edgeSvg = e1.map(function (e) { var a = posV[e.From], b = posD[e.To]; return (a && b) ? link(col1 + NODE_W, a._y + NODE_H / 2, col2, b._y + NODE_H / 2, '#5b6b86') : ''; }).join('')
-        + e2.filter(function (e) { return posT[e.To]; }).map(function (e) { var a = posD[e.From], b = posT[e.To]; return (a && b) ? link(col2 + NODE_W, a._y + NODE_H / 2, col3, b._y + NODE_H / 2, '#3a7a52') : ''; }).join('');
+      var edgeSvg = e1.map(function (e) { var a = posV[e.From], b = posD[e.To]; return (a && b) ? link(col1 + NODE_W, a._y + NODE_H / 2, col2, b._y + NODE_H / 2, 'var(--line)') : ''; }).join('')
+        + e2.filter(function (e) { return posT[e.To]; }).map(function (e) { var a = posD[e.From], b = posT[e.To]; return (a && b) ? link(col2 + NODE_W, a._y + NODE_H / 2, col3, b._y + NODE_H / 2, 'var(--line)') : ''; }).join('');
       function node(n, x, fill, stroke) {
         var nm = n.name.length > 27 ? n.name.slice(0, 26) + '…' : n.name;
         return '<g><rect x="' + x + '" y="' + n._y + '" width="' + NODE_W + '" height="' + NODE_H + '" rx="8" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.3"/>' +
-          '<text x="' + (x + 12) + '" y="' + (n._y + NODE_H / 2 + 4) + '" font-family="Segoe UI,system-ui,sans-serif" font-size="11.5" fill="#e2e8f0">' + esc(nm) + '</text>' +
+          '<text x="' + (x + 12) + '" y="' + (n._y + NODE_H / 2 + 4) + '" font-family="Poppins, Segoe UI, system-ui, sans-serif" font-size="11.5" fill="var(--text)">' + esc(nm) + '</text>' +
           '<title>' + esc(n.name) + '</title></g>';
       }
-      var nodeSvg = vmShown.map(function (n) { return node(n, col1, '#0c2c3f', '#0ea5e9'); }).join('')
-        + dcrShown.map(function (n) { return node(n, col2, '#231a3a', '#a78bfa'); }).join('')
-        + destShown.map(function (n) { return node(n, col3, '#0f2e1c', '#22c55e'); }).join('');
-      var heads = '<text x="' + col1 + '" y="18" font-size="11" font-weight="700" fill="#0ea5e9">VM / Machine</text>' +
-        '<text x="' + col2 + '" y="18" font-size="11" font-weight="700" fill="#a78bfa">Data Collection Rule</text>' +
-        '<text x="' + col3 + '" y="18" font-size="11" font-weight="700" fill="#22c55e">Destination</text>';
+      var nodeSvg = vmShown.map(function (n) { return node(n, col1, 'var(--c1-bg)', 'var(--c1)'); }).join('')
+        + dcrShown.map(function (n) { return node(n, col2, 'var(--c2-bg)', 'var(--c2)'); }).join('')
+        + destShown.map(function (n) { return node(n, col3, 'var(--c3-bg)', 'var(--good)'); }).join('');
+      var heads = '<text x="' + col1 + '" y="18" font-size="11" font-weight="700" fill="var(--c1)">VM / Machine</text>' +
+        '<text x="' + col2 + '" y="18" font-size="11" font-weight="700" fill="var(--c2)">Data Collection Rule</text>' +
+        '<text x="' + col3 + '" y="18" font-size="11" font-weight="700" fill="var(--good)">Destination</text>';
       wrap.innerHTML = '<svg id="dcr-graph-svg" data-w="' + W + '" data-h="' + H + '" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '">' + heads + edgeSvg + nodeSvg + '</svg>';
       applyZoom();
     }
@@ -2180,7 +2250,7 @@ function Get-AerAppJs {
   /* ════════════════════ OBSERVABILITY INVENTORY ═════════════════════ */
   var obsInv = d.obsInventory || {};
   var obsInvC = obsInv.Counts || {};
-  setHeader('obsinv-header', '🗂️', 'Observability Inventory',
+  setHeader('obsinv-header', 'Observability Inventory',
     'Log Analytics workspaces and Application Insights across all scanned subscriptions',
     '<span class="chip blue">' + fmt(obsInvC.AppInsights || 0) + ' App Insights</span>' +
     '<span class="chip good">' + fmt(obsInvC.Workspaces || 0) + ' Log Analytics workspaces</span>');
@@ -2233,30 +2303,30 @@ function Get-AerAppJs {
   var pol = d.policy || {};
   var polC = pol.Compliance || {}, polA = pol.Assignments || {};
   var polPct = (polC.OverallPercent == null) ? '—' : polC.OverallPercent + '%';
-  setHeader('policy-header', '⚖️', 'Policy',
+  setHeader('policy-header', 'Policy',
     'Azure Policy compliance and assignments across all scanned subscriptions',
     '<span class="chip blue">' + fmt(polA.Total || 0) + ' assignments</span>' +
     '<span class="chip ' + ((polC.OverallPercent != null && polC.OverallPercent >= 80) ? 'good' : 'warn') + '">' + polPct + ' compliant</span>');
   var polCards = document.getElementById('policy-cards');
   if (polCards) {
     [
-      { icon: '🛡️', label: 'Overall Compliance',     value: polPct,                           sub: fmt(polC.Compliant || 0) + ' / ' + fmt(polC.Evaluated || 0) + ' evaluated' },
-      { icon: '✅', label: 'Compliant',              value: fmt(polC.Compliant || 0),         sub: 'policy states' },
-      { icon: '⛔', label: 'Non-compliant',          value: fmt(polC.NonCompliant || 0),      sub: 'policy states' },
-      { icon: '🧩', label: 'Initiative Assignments', value: fmt(polA.Initiative || 0),        sub: 'policy sets' },
-      { icon: '📋', label: 'Policy Assignments',     value: fmt(polA.Policy || 0),            sub: 'single policies' },
-      { icon: '🔧', label: 'Pending Remediation',    value: fmt(pol.PendingRemediation || 0), sub: 'DINE / Modify' }
+      { label: 'Overall Compliance',     value: polPct,                           sub: fmt(polC.Compliant || 0) + ' / ' + fmt(polC.Evaluated || 0) + ' evaluated' },
+      { label: 'Compliant',              value: fmt(polC.Compliant || 0),         sub: 'policy states' },
+      { label: 'Non-compliant',          value: fmt(polC.NonCompliant || 0),      sub: 'policy states' },
+      { label: 'Initiative Assignments', value: fmt(polA.Initiative || 0),        sub: 'policy sets' },
+      { label: 'Policy Assignments',     value: fmt(polA.Policy || 0),            sub: 'single policies' },
+      { label: 'Pending Remediation',    value: fmt(pol.PendingRemediation || 0), sub: 'DINE / Modify' }
     ].forEach(function (t) {
       polCards.appendChild(el('div', 'stat-tile',
-        '<div class="stat-tile-label">' + t.icon + ' ' + t.label + '</div>' +
+        '<div class="stat-tile-label">' + t.label + '</div>' +
         '<div class="stat-tile-value">' + t.value + '</div>' +
         '<div class="stat-tile-sub">' + t.sub + '</div>'));
     });
   }
   renderDonut('policy-chart-compliance', [
-    { name: 'Compliant',     count: polC.Compliant || 0,    color: '#22c55e' },
-    { name: 'Non-compliant', count: polC.NonCompliant || 0, color: '#ef4444' },
-    { name: 'Conflict',      count: polC.Conflict || 0,     color: '#f59e0b' }
+    { name: 'Compliant',     count: polC.Compliant || 0,    color: 'var(--good)' },
+    { name: 'Non-compliant', count: polC.NonCompliant || 0, color: 'var(--bad)' },
+    { name: 'Conflict',      count: polC.Conflict || 0,     color: 'var(--warn)' }
   ], null, (polC.OverallPercent == null ? '' : polC.OverallPercent + '%'));
   renderBars('policy-chart-effect', toArr(pol.EffectsByType), 'Effect', 'Count');
 
@@ -2301,7 +2371,7 @@ function Get-AerAppJs {
       var members = toArr(row.members);
       var memberHtml = (row.type === 'Initiative')
         ? (members.length
-            ? '<div class="pill-row">' + members.map(function (m) { return '<span class="pill pill-purple">📋 ' + esc(m) + '</span>'; }).join('') + '</div>'
+            ? '<div class="pill-row">' + members.map(function (m) { return '<span class="pill pill-purple">' + esc(m) + '</span>'; }).join('') + '</div>'
             : '<span class="tags-empty">No member policies found</span>')
         : '';
       var params = toArr(row.params);
@@ -2322,7 +2392,7 @@ function Get-AerAppJs {
 
   /* ════════════════════════ POLICY EXEMPTIONS ═══════════════════════ */
   var exempts = toArr(pol.Exemptions);
-  setHeader('exempt-header', '🪪', 'Policy Exemptions',
+  setHeader('exempt-header', 'Policy Exemptions',
     'Policy and initiative exemptions across all scanned subscriptions',
     '<span class="chip blue">' + fmt(exempts.length) + ' exemptions</span>');
   function expiryCell(r) {
@@ -2373,7 +2443,7 @@ function Get-AerAppJs {
         : '<span class="cell-muted">All policies in the assignment</span>';
       var applies = toArr(row.appliesTo);
       var appliesHtml = applies.length
-        ? '<div class="pill-row">' + applies.map(function (s) { return '<span class="pill pill-purple">📋 ' + esc(s) + '</span>'; }).join('') + '</div>'
+        ? '<div class="pill-row">' + applies.map(function (s) { return '<span class="pill pill-purple">' + esc(s) + '</span>'; }).join('') + '</div>'
         : '<span class="cell-muted">—</span>';
       var meta = kvGrid([
         { label:'Created by',      value: row.createdBy },
@@ -2392,17 +2462,17 @@ function Get-AerAppJs {
 
   /* ════════════════════════ POLICY REMEDIATION ══════════════════════ */
   var rem = pol.Remediation || {};
-  setHeader('rem-header', '🔧', 'Policy Remediation',
+  setHeader('rem-header', 'Policy Remediation',
     'Resources awaiting remediation (DeployIfNotExists / Modify) and recent remediation tasks',
     '<span class="chip warn">' + fmt(rem.ResourcesToRemediate || 0) + ' resources</span>');
   var remCards = document.getElementById('rem-cards');
   if (remCards) {
     [
-      { icon: '📜', label: 'Policies to Remediate',  value: fmt(rem.PoliciesToRemediate || 0),  sub: 'DINE / Modify policies' },
-      { icon: '🧱', label: 'Resources to Remediate', value: fmt(rem.ResourcesToRemediate || 0), sub: 'non-compliant resources' }
+      { label: 'Policies to Remediate',  value: fmt(rem.PoliciesToRemediate || 0),  sub: 'DINE / Modify policies' },
+      { label: 'Resources to Remediate', value: fmt(rem.ResourcesToRemediate || 0), sub: 'non-compliant resources' }
     ].forEach(function (t) {
       remCards.appendChild(el('div', 'stat-tile',
-        '<div class="stat-tile-label">' + t.icon + ' ' + t.label + '</div>' +
+        '<div class="stat-tile-label">' + t.label + '</div>' +
         '<div class="stat-tile-value">' + t.value + '</div>' +
         '<div class="stat-tile-sub">' + t.sub + '</div>'));
     });
@@ -2428,7 +2498,7 @@ function Get-AerAppJs {
     detail: function (row) {
       var res = toArr(row.resources);
       var body = res.length
-        ? '<div class="pill-row">' + res.map(function (x) { return '<span class="pill pill-orange">🧱 ' + esc(x) + '</span>'; }).join('') + '</div>'
+        ? '<div class="pill-row">' + res.map(function (x) { return '<span class="pill pill-orange">' + esc(x) + '</span>'; }).join('') + '</div>'
           + (row.count > res.length ? '<div class="cell-muted" style="margin-top:6px">+' + (row.count - res.length) + ' more</div>' : '')
         : '<span class="tags-empty">No resources</span>';
       return '<div class="res-detail">' +
@@ -2470,20 +2540,20 @@ function Get-AerAppJs {
   /* ════════════════ SECURITY — DEFENDER FOR CLOUD OVERVIEW ═══════════ */
   var def = d.defender || {};
   var defS = def.Summary || {};
-  setHeader('def-header', '🔐', 'Security',
+  setHeader('def-header', 'Security',
     'Microsoft Defender for Cloud posture and plan coverage across all scanned subscriptions',
     '<span class="chip bad">' + fmt(defS.Unhealthy || 0) + ' unhealthy</span>' +
     '<span class="chip good">' + fmt(defS.Healthy || 0) + ' healthy</span>');
   var defCards = document.getElementById('def-cards');
   if (defCards) {
     [
-      { icon: '📋', label: 'Total Assessments', value: fmt(defS.Total || 0),        sub: 'security controls' },
-      { icon: '⛔', label: 'Unhealthy',         value: fmt(defS.Unhealthy || 0),    sub: 'need attention' },
-      { icon: '✅', label: 'Healthy',           value: fmt(defS.Healthy || 0),      sub: 'passing' },
-      { icon: '➖', label: 'Not Applicable',    value: fmt(defS.NotApplicable || 0), sub: 'N/A' }
+      { label: 'Total Assessments', value: fmt(defS.Total || 0),        sub: 'security controls' },
+      { label: 'Unhealthy',         value: fmt(defS.Unhealthy || 0),    sub: 'need attention' },
+      { label: 'Healthy',           value: fmt(defS.Healthy || 0),      sub: 'passing' },
+      { label: 'Not Applicable',    value: fmt(defS.NotApplicable || 0), sub: 'N/A' }
     ].forEach(function (t) {
       defCards.appendChild(el('div', 'stat-tile',
-        '<div class="stat-tile-label">' + t.icon + ' ' + t.label + '</div>' +
+        '<div class="stat-tile-label">' + t.label + '</div>' +
         '<div class="stat-tile-value">' + t.value + '</div>' +
         '<div class="stat-tile-sub">' + t.sub + '</div>'));
     });
@@ -2529,29 +2599,29 @@ function Get-AerAppJs {
   /* ════════════════════ SECURITY RECOMMENDATIONS ════════════════════ */
   var defR = (def.Recommendations) || [];
   var sevC = def.SeverityCounts || {};
-  setHeader('secrec-header', '🛡️', 'Security Recommendations',
+  setHeader('secrec-header', 'Security Recommendations',
     'Microsoft Defender for Cloud recommendations across all scanned subscriptions',
     '<span class="chip blue">' + fmt(toArr(defR).length) + ' recommendations</span>');
   var secrecCards = document.getElementById('secrec-cards');
   if (secrecCards) {
     [
-      { icon: '🔴', label: 'Critical', value: fmt(sevC.Critical || 0), sub: 'unhealthy' },
-      { icon: '🟠', label: 'High',     value: fmt(sevC.High || 0),     sub: 'unhealthy' },
-      { icon: '🟡', label: 'Medium',   value: fmt(sevC.Medium || 0),   sub: 'unhealthy' },
-      { icon: '🔵', label: 'Low',      value: fmt(sevC.Low || 0),      sub: 'unhealthy' }
+      { label: 'Critical', value: fmt(sevC.Critical || 0), sub: 'unhealthy' },
+      { label: 'High',     value: fmt(sevC.High || 0),     sub: 'unhealthy' },
+      { label: 'Medium',   value: fmt(sevC.Medium || 0),   sub: 'unhealthy' },
+      { label: 'Low',      value: fmt(sevC.Low || 0),      sub: 'unhealthy' }
     ].forEach(function (t) {
       secrecCards.appendChild(el('div', 'stat-tile',
-        '<div class="stat-tile-label">' + t.icon + ' ' + t.label + '</div>' +
+        '<div class="stat-tile-label">' + t.label + '</div>' +
         '<div class="stat-tile-value">' + t.value + '</div>' +
         '<div class="stat-tile-sub">' + t.sub + '</div>'));
     });
   }
   function riskPill(r) {
-    var low = String(r || '').toLowerCase(), color = '#64748b';
-    if (low === 'critical') color = '#ef4444';
-    else if (low === 'high') color = '#f97316';
-    else if (low === 'medium') color = '#f59e0b';
-    else if (low === 'low') color = '#0ea5e9';
+    var low = String(r || '').toLowerCase(), color = 'var(--muted)';
+    if (low === 'critical') color = 'var(--bad)';
+    else if (low === 'high') color = 'var(--orange)';
+    else if (low === 'medium') color = 'var(--warn)';
+    else if (low === 'low') color = 'var(--c1)';
     return '<span class="cat-pill" style="border-color:' + color + '88;color:' + color + ';background:' + color + '1a">' + esc(r || 'Unknown') + '</span>';
   }
   function secStatusPill(s) {
@@ -2597,7 +2667,7 @@ function Get-AerAppJs {
     detail: function (row) {
       var rf = toArr(row.riskFactors);
       var rfHtml = rf.length
-        ? '<div class="pill-row">' + rf.map(function (x) { return '<span class="pill pill-orange">⚠ ' + esc(x) + '</span>'; }).join('') + '</div>'
+        ? '<div class="pill-row">' + rf.map(function (x) { return '<span class="pill pill-orange">' + esc(x) + '</span>'; }).join('') + '</div>'
         : '<span class="cell-muted">—</span>';
       var pairs = [
         { label:'Scope',            value: row.scope },
@@ -2616,7 +2686,7 @@ function Get-AerAppJs {
 
   /* ════════════════════════════ VIRTUAL NETWORKS ════════════════════ */
   var vnetData = d.vnets || {};
-  setHeader('vnet-header', '🔷', 'Virtual Networks',
+  setHeader('vnet-header', 'Virtual Networks',
     'Virtual networks, subnets, UDRs and peerings across all scanned subscriptions',
     '<span class="chip blue">' + fmt(toArr(vnetData.Vnets).length) + ' VNets</span>');
 
@@ -2714,14 +2784,14 @@ function Get-AerAppJs {
         var pa = pos(idx[e.From]), pb = pos(idx[e.To]);
         var gw = e.GatewayTransit || e.UseRemoteGateways;
         var title = nodes[idx[e.From]].name + '  <->  ' + nodes[idx[e.To]].name + (gw ? ' · gateway transit' : '') + (e.State ? ' · ' + e.State : '');
-        return '<line x1="' + pa.x + '" y1="' + pa.y + '" x2="' + pb.x + '" y2="' + pb.y + '" stroke="' + (gw ? '#f59e0b' : '#3a4a63') + '" stroke-width="' + (gw ? 2 : 1.1) + '"><title>' + esc(title) + '</title></line>';
+        return '<line x1="' + pa.x + '" y1="' + pa.y + '" x2="' + pb.x + '" y2="' + pb.y + '" stroke="' + (gw ? 'var(--warn)' : 'var(--line)') + '" stroke-width="' + (gw ? 2 : 1.1) + '"><title>' + esc(title) + '</title></line>';
       }).join('');
       var nodeSvg = nodes.map(function (n, i) {
         var p = pos(i);
         var nm = n.name.length > 20 ? n.name.slice(0, 19) + '…' : n.name;
         var ty = p.y < cy ? p.y - 11 : p.y + 18;
-        return '<g><circle cx="' + p.x + '" cy="' + p.y + '" r="6" fill="#0c2c3f" stroke="#0ea5e9" stroke-width="1.5"/>' +
-          '<text x="' + p.x + '" y="' + ty + '" text-anchor="middle" font-family="Segoe UI, system-ui, sans-serif" font-size="11" fill="#cbd5e1">' + esc(nm) + '</text>' +
+        return '<g><circle cx="' + p.x + '" cy="' + p.y + '" r="6" fill="var(--c1-bg)" stroke="var(--c1)" stroke-width="1.5"/>' +
+          '<text x="' + p.x + '" y="' + ty + '" text-anchor="middle" font-family="Poppins, Segoe UI, system-ui, sans-serif" font-size="11" fill="var(--text)">' + esc(nm) + '</text>' +
           '<title>' + esc(n.name + (n.sub ? ' · ' + n.sub : '')) + '</title></g>';
       }).join('');
       wrap.innerHTML = '<svg id="vnet-graph-svg" data-size="' + size + '" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + size + ' ' + size + '" width="' + size + '" height="' + size + '">' + edgeSvg + nodeSvg + '</svg>';
@@ -2816,20 +2886,20 @@ function Get-AerAppJs {
   /* ════════════════════════════ LOAD BALANCERS ══════════════════════ */
   var lb = d.loadBalancers || {};
   var lbc = lb.Counts || {};
-  setHeader('lb-header', '⚖️', 'Load Balancers',
+  setHeader('lb-header', 'Load Balancers',
     'Load balancing resources and the applications behind them, across all scanned subscriptions',
     '<span class="chip blue">' + fmt(lb.Total || 0) + ' balancers</span>');
   var lbTiles = document.getElementById('lb-tiles');
   if (lbTiles) {
     [
-      { icon: '⚖️', label: 'Load Balancer (ALB)', value: lbc.LoadBalancer || 0 },
-      { icon: '🚦', label: 'App Gateway (AGW)',    value: lbc.AppGateway || 0 },
-      { icon: '🚪', label: 'Front Door (AFD)',     value: lbc.FrontDoor || 0 },
-      { icon: '🗺️', label: 'Traffic Manager',      value: lbc.TrafficManager || 0 },
-      { icon: '⚖️', label: 'Total',                value: lb.Total || 0 }
+      { label: 'Load Balancer (ALB)', value: lbc.LoadBalancer || 0 },
+      { label: 'App Gateway (AGW)',    value: lbc.AppGateway || 0 },
+      { label: 'Front Door (AFD)',     value: lbc.FrontDoor || 0 },
+      { label: 'Traffic Manager',      value: lbc.TrafficManager || 0 },
+      { label: 'Total',                value: lb.Total || 0 }
     ].forEach(function (t) {
       lbTiles.appendChild(el('div', 'stat-tile',
-        '<div class="stat-tile-label">' + t.icon + ' ' + t.label + '</div>' +
+        '<div class="stat-tile-label">' + t.label + '</div>' +
         '<div class="stat-tile-value">' + fmt(t.value) + '</div>'));
     });
   }
