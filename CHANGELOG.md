@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a minor version can change options and pages.
 
+## Unreleased
+
+- The website moved to [kutia.io/azure-estate-report](https://kutia.io/azure-estate-report/). The old addresses redirect to it.
+
 ## v0.1.7
 
 New:
@@ -18,7 +22,7 @@ Fixed:
 
 Other changes:
 
-- The project is now part of [Kutia](https://kutia.io/en/). It has a [website](https://kutiaio.github.io/azure-estate-report/) with a guide and a sample report.
+- The project is now part of [Kutia](https://kutia.io/en/). It has a [website](https://kutia.io/azure-estate-report/) with a guide and a sample report.
 - The module asks for PowerShell 7.1, because the code does not run on 7.0.
 - The tests cover the current behavior and run on every pull request.
 - The help of `-ExcludeSubscriptionName` says what it does: it matches any part of the name.
