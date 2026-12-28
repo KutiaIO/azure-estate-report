@@ -131,8 +131,8 @@ function Invoke-AerReport {
 
 .NOTES
     READ-ONLY — no changes are ever made to your Azure environment.
-    Requires PowerShell 7.1+, Az.Accounts and Az.ResourceGraph, and an authenticated Az session
-    (Connect-AzAccount). Author: AER contributors. License: MIT.
+    Requires PowerShell 7.1+, Az.Accounts and Az.ResourceGraph, and a session in Azure. Without
+    one, the command opens the sign-in with a device code. Author: AER contributors. License: MIT.
 
 .LINK
     https://kutia.io/azure-estate-report/
@@ -324,6 +324,9 @@ function Invoke-AerReport {
     Write-Host '· Azure Estate Report ' -ForegroundColor White -NoNewline
     Write-Host "v$version" -ForegroundColor DarkGray
     Write-Host '  ──────────────────────────────────────────────' -ForegroundColor DarkGray
+
+    $olderVersions = @(Get-Module Aer -ListAvailable -ErrorAction SilentlyContinue | Where-Object { $_.Version -lt [version]$version } | ForEach-Object { "$($_.Version)" } | Sort-Object -Unique)
+    if ($olderVersions.Count) { Write-AerMsg '!' Yellow "Older versions are still installed: $($olderVersions -join ', ')" 'Update-AerModule removes them' }
 
     # Read the files first, so that a wrong path fails before the collection.
     $previousData = if ($CompareWith) { Import-AerReportData -Path $CompareWith } else { $null }

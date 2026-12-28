@@ -162,16 +162,12 @@ As outras imagens são do relatório em inglês, que é o padrão.
 
 - **PowerShell 7.1+** (`pwsh`)
 - **Módulos Az**: `Az.Accounts`, `Az.ResourceGraph`
-- Uma **sessão Azure autenticada** (`Connect-AzAccount`)
+- Uma **sessão no Azure**. Sem ela, ou quando ela expirou, o AER abre o login com código de dispositivo
 - **RBAC no escopo alvo**:
   - `Reader` — mínimo, para o inventário e a maioria das páginas
   - `Monitoring Reader` — recomendado, para dados de observabilidade mais ricos
-<<<<<<< HEAD
   - `Cost Management Reader` — para o custo e a economia. *Reader* também funciona na maioria dos contratos, quando o dono da cobrança permite que os usuários vejam os valores. Sem acesso, as páginas avisam que o custo não foi lido
-  - Para ler app settings de App Services (cobertura de App Insights) é necessário `Microsoft.Web/sites/config/list/Action` ; com *Reader* simples esse sinal é ignorado sem erro. App settings podem conter segredos: o AER só procura os nomes do Application Insights e não grava nenhuma configuração no relatório ([detalhes](https://kutiaio.github.io/azure-estate-report/pt/guide.html#permissions)).
-=======
   - Para ler app settings de App Services (cobertura de App Insights) é necessário `Microsoft.Web/sites/config/list/Action` ; com *Reader* simples esse sinal é ignorado sem erro. App settings podem conter segredos: o AER só procura os nomes do Application Insights e não grava nenhuma configuração no relatório ([detalhes](https://kutia.io/azure-estate-report/pt/guide.html#permissions)).
->>>>>>> 2845c5848d0bb974284d8f723cbf187bc03651ab
 
 ## 📦 Instalação
 
@@ -181,13 +177,19 @@ Install-Module AER -Scope CurrentUser
 
 Isso instala o módulo da [PowerShell Gallery](https://www.powershellgallery.com/packages/AER), junto com `Az.Accounts` e `Az.ResourceGraph`. Para rodar a partir do código-fonte, veja [Setup de desenvolvimento](#setup-de-desenvolvimento).
 
+Para atualizar, use:
+
+```powershell
+Update-AerModule
+```
+
+Ele instala a versão mais nova e remove as anteriores. O `Update-Module` mantém todas, porque o PowerShell instala cada versão ao lado das outras. O `Update-AerModule` existe a partir da versão 0.2.1. Na primeira vez, rode `Update-Module AER`, abra uma janela nova e rode `Update-AerModule`.
+
 ## 🚀 Começo rápido
 
 ```powershell
-# 1) Autentique no Azure
-Connect-AzAccount
-
-# 2) Gere o relatório para todas as subscriptions acessíveis
+# Gere o relatório para todas as subscriptions acessíveis.
+# Se você não estiver logado no Azure, a página de login abre e o código para digitar aparece aqui.
 Invoke-AerReport -OpenReport
 ```
 
@@ -202,7 +204,7 @@ Invoke-AerReport -SampleData -OutputPath .\aer-sample -OpenReport
 ```
 
 ```
-  AER · Azure Estate Report v0.2.0
+  AER · Azure Estate Report v0.2.1
   ──────────────────────────────────────────────
   ▶ Resolving Azure context…
   ✓ Signed in as voce@contoso.com  tenant: contoso.onmicrosoft.com
@@ -270,16 +272,11 @@ $r.Resources; $r.Score; $r.MonthlyCost; $r.MonthlySavings; $r.IndexHtml; $r.Exce
 | `-SubscriptionId` | string[] | *(todas)* | Um ou mais IDs de subscription a incluir. |
 | `-ExcludeSubscriptionName` | string[] | *(nenhuma)* | Exclui as subscriptions que têm este texto em qualquer parte do nome (sem distinção de maiúsculas). |
 | `-MaxParallelCollectors` | int (1–10) | `4` | Quantos coletores rodam em paralelo. |
-<<<<<<< HEAD
 | `-CompareWith` | string | *(nenhuma)* | Pasta de um relatório anterior. A página Changes mostra o que foi adicionado, removido ou alterado desde então, e a nota guarda o histórico. |
 | `-TagRules` | string | *(nenhum)* | Arquivo JSON com as tags que todo recurso precisa ter. Veja [Regras de tags](#regras-de-tags). |
 | `-Currency` | `Billing`, `USD` | `Billing` | Moeda do custo. Com assinaturas cobradas em mais de uma moeda, o relatório usa dólares. |
 | `-Language` | `en`, `pt-BR` | `en` | Idioma das páginas, da planilha e do PDF. O texto que o Azure escreve, como as recomendações do Advisor, continua em inglês. |
-| `-Anonymize` | switch | off | Troca nomes, IDs e endereços por rótulos como `resource-12`. [Confira o resultado](https://kutiaio.github.io/azure-estate-report/pt/guide.html#share) antes de compartilhar. |
-=======
-| `-CompareWith` | string | *(nenhuma)* | Pasta de um relatório anterior. A página Changes mostra o que foi adicionado, removido ou alterado desde então. |
 | `-Anonymize` | switch | off | Troca nomes, IDs e endereços por rótulos como `resource-12`. [Confira o resultado](https://kutia.io/azure-estate-report/pt/guide.html#share) antes de compartilhar. |
->>>>>>> 2845c5848d0bb974284d8f723cbf187bc03651ab
 | `-SampleData` | switch | off | Gera um relatório rico com dados fake sem conectar no Azure. Útil para screenshots, demos e validação de layout. |
 | `-OpenReport` | switch | off | Abre o relatório no navegador ao terminar. |
 | `-PassThru` | switch | off | Retorna um objeto de sumário (caminhos, contagens, duração). |

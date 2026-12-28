@@ -2,12 +2,20 @@
 
 BeforeAll {
     function Get-AzContext { }
+    function Get-AzAccessToken { }
+    function Connect-AzAccount { param([switch] $UseDeviceAuthentication, $Tenant, $Environment) }
     function Get-AzSubscription { param($TenantId) }
     . "$PSScriptRoot/../Core/Connect.ps1"
 }
 
 Describe 'Resolve-AerContext' {
     BeforeEach {
+        Mock Get-AzAccessToken { 'token' }
+        Mock Connect-AzAccount { $script:signedIn = $true }
+        Mock Start-Process { }
+        Mock Write-Host { }
+        Mock Test-AerInteractive { $true }
+        $script:signedIn = $false
         Mock Get-AzContext {
             [pscustomobject]@{
                 Account = [pscustomobject]@{ Id = 'user@contoso.example' }
@@ -41,6 +49,36 @@ Describe 'Resolve-AerContext' {
 
     It 'fails when no subscription is left' {
         { Resolve-AerContext -SubscriptionId 'zzz' } | Should -Throw
+    }
+
+    It 'does not ask to sign in when the session works' {
+        $null = Resolve-AerContext
+        Should -Not -Invoke Connect-AzAccount
+    }
+
+    It 'signs in with a device code when there is no session' {
+        Mock Get-AzContext { if ($script:signedIn) { [pscustomobject]@{ Account = [pscustomobject]@{ Id = 'user@contoso.example' }; Tenant = [pscustomobject]@{ Id = 'tenant-1' } } } }
+        (Resolve-AerContext).Account | Should -Be 'user@contoso.example'
+        Should -Invoke Connect-AzAccount -Times 1 -Exactly -ParameterFilter { $UseDeviceAuthentication -and -not $Tenant }
+        Should -Invoke Start-Process -Times 1 -Exactly
+    }
+
+    It 'signs in again to the same tenant and cloud when the session has expired' {
+        Mock Get-AzAccessToken { throw 'Your credentials have expired' }
+        $null = Resolve-AerContext
+        Should -Invoke Connect-AzAccount -Times 1 -Exactly -ParameterFilter { $UseDeviceAuthentication -and $Tenant -eq 'tenant-1' -and $Environment -eq 'AzureUSGovernment' }
+    }
+
+    It 'stops when nobody can type the code' {
+        Mock Get-AzContext { }
+        Mock Test-AerInteractive { $false }
+        { Resolve-AerContext } | Should -Throw '*Not signed in*'
+        Should -Not -Invoke Connect-AzAccount
+    }
+
+    It 'says when the account has no subscription, and not that the filters are wrong' {
+        Mock Get-AzSubscription { }
+        { Resolve-AerContext } | Should -Throw '*has no enabled subscription*'
     }
 
     It 'links to the portal of the cloud in use' {

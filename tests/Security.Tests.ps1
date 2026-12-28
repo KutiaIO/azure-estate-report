@@ -44,6 +44,13 @@ Describe 'Get-AerSecurityGaps' {
         { Get-AerSecurityGaps -SubscriptionIds @('sub-1') -WarningAction SilentlyContinue } | Should -Throw '*Forbidden*'
     }
 
+    It 'uses only the kinds of join that Azure Resource Graph accepts' {
+        $source = Get-ChildItem "$PSScriptRoot/../Collectors/*.ps1" | Get-Content -Raw
+        $kinds = [regex]::Matches("$source", 'join\s+kind\s*=\s*(\w+)') | ForEach-Object { $_.Groups[1].Value }
+        $kinds | Should -Not -BeNullOrEmpty
+        $kinds | Where-Object { $_ -notin 'innerunique', 'inner', 'leftouter', 'fullouter' } | Should -BeNullOrEmpty
+    }
+
     It 'looks only at rules that allow traffic' {
         Mock Invoke-AerArgQuery { [pscustomobject]@{ Count = 0 } }
         $null = Get-AerSecurityGaps -SubscriptionIds @('sub-1')

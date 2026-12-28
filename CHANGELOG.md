@@ -2,7 +2,17 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a minor version can change options and pages.
 
-<<<<<<< HEAD
+## v0.2.1 - 2026-12-28
+
+New:
+
+- `Update-AerModule` installs the newest version and removes the older ones, which `Update-Module` keeps. `Invoke-AerReport` tells you when there are older versions.
+
+Fixed:
+
+- Without a session in Azure, or with one that expired, `Invoke-AerReport` opens the sign-in with a device code. An expired session ended with the error "No enabled subscriptions match the provided filters".
+- The check "VMs without AMA or MDE extension" works. Azure Resource Graph refused its query with a bad request.
+
 ## v0.2.0 - 2026-12-28
 
 New:
@@ -32,11 +42,10 @@ Fixed:
 - The slices of the donut charts are exact. Before, small ones disappeared.
 - A control character or a very long text no longer makes Excel refuse the file.
 - The number of the first menu item no longer changes in place of the page's own badge.
-=======
-## Unreleased
+
+Other changes:
 
 - The website moved to [kutia.io/azure-estate-report](https://kutia.io/azure-estate-report/). The old addresses redirect to it.
->>>>>>> 2845c5848d0bb974284d8f723cbf187bc03651ab
 
 ## v0.1.7
 
