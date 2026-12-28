@@ -48,7 +48,7 @@ function Get-AerPolicy {
             if ($skipToken) { $opts['$skipToken'] = $skipToken }
             $body = @{ query = $query; options = $opts } | ConvertTo-Json -Depth 5
             try {
-                $r = Invoke-AzRestMethod -Method POST -Uri "https://management.azure.com/providers/Microsoft.ResourceGraph/resources?api-version=2021-03-01" -Payload $body
+                $r = Invoke-AzRestMethod -Method POST -Path "/providers/Microsoft.ResourceGraph/resources?api-version=2021-03-01" -Payload $body
                 if ($r.StatusCode -lt 200 -or $r.StatusCode -ge 300) { break }
                 $j = $r.Content | ConvertFrom-Json
                 foreach ($d in @($j.data)) { $rows.Add($d) }
@@ -197,8 +197,8 @@ policyresources
         try {
             $filter = "ComplianceState eq 'NonCompliant' and (PolicyDefinitionAction eq 'deployifnotexists' or PolicyDefinitionAction eq 'modify')"
             $select = "resourceId,policyAssignmentId,policyAssignmentName,policyAssignmentScope,policyDefinitionName,policyDefinitionReferenceId"
-            $uri = "https://management.azure.com/subscriptions/$sub/providers/Microsoft.PolicyInsights/policyStates/latest/queryResults?api-version=2019-10-01&`$top=1000&`$filter=" + [uri]::EscapeDataString($filter) + "&`$select=" + [uri]::EscapeDataString($select)
-            $resp = Invoke-AzRestMethod -Method POST -Uri $uri
+            $path = "/subscriptions/$sub/providers/Microsoft.PolicyInsights/policyStates/latest/queryResults?api-version=2019-10-01&`$top=1000&`$filter=" + [uri]::EscapeDataString($filter) + "&`$select=" + [uri]::EscapeDataString($select)
+            $resp = Invoke-AzRestMethod -Method POST -Path $path
             if ($resp.StatusCode -ge 200 -and $resp.StatusCode -lt 300) {
                 foreach ($row in @(($resp.Content | ConvertFrom-Json).value)) {
                     $rid = "$($row.resourceId)"
@@ -221,7 +221,7 @@ policyresources
 
         # Remediation tasks
         try {
-            $resp = Invoke-AzRestMethod -Method GET -Uri "https://management.azure.com/subscriptions/$sub/providers/Microsoft.PolicyInsights/remediations?api-version=2021-10-01&`$top=20"
+            $resp = Invoke-AzRestMethod -Method GET -Path "/subscriptions/$sub/providers/Microsoft.PolicyInsights/remediations?api-version=2021-10-01&`$top=20"
             if ($resp.StatusCode -ge 200 -and $resp.StatusCode -lt 300) {
                 foreach ($t in @(($resp.Content | ConvertFrom-Json).value)) {
                     $ds = $t.properties.deploymentStatus
@@ -253,8 +253,8 @@ policyresources
     foreach ($sub in $SubscriptionIds) {
         try {
             $apply = 'groupby((policyAssignmentId,complianceState,policyDefinitionAction),aggregate($count as count))'
-            $uri = "https://management.azure.com/subscriptions/$sub/providers/Microsoft.PolicyInsights/policyStates/latest/queryResults?api-version=2019-10-01&`$apply=" + [uri]::EscapeDataString($apply)
-            $r = Invoke-AzRestMethod -Method POST -Uri $uri
+            $path = "/subscriptions/$sub/providers/Microsoft.PolicyInsights/policyStates/latest/queryResults?api-version=2019-10-01&`$apply=" + [uri]::EscapeDataString($apply)
+            $r = Invoke-AzRestMethod -Method POST -Path $path
             if ($r.StatusCode -lt 200 -or $r.StatusCode -ge 300) { continue }
             foreach ($row in @(($r.Content | ConvertFrom-Json).value)) {
                 $aid = ("$($row.policyAssignmentId)").ToLowerInvariant()

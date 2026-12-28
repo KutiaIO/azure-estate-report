@@ -76,7 +76,7 @@ securityresources
     $subs = [System.Collections.Generic.List[object]]::new()
     foreach ($sid in $SubscriptionIds) {
         try {
-            $r = Invoke-AzRestMethod -Method GET -Uri "https://management.azure.com/subscriptions/$sid/providers/Microsoft.Security/pricings?api-version=2024-01-01"
+            $r = Invoke-AzRestMethod -Method GET -Path "/subscriptions/$sid/providers/Microsoft.Security/pricings?api-version=2024-01-01"
             if ($r.StatusCode -lt 200 -or $r.StatusCode -ge 300) { continue }
             $plans = foreach ($p in @(($r.Content | ConvertFrom-Json).value)) {
                 $tier = "$($p.properties.pricingTier)"

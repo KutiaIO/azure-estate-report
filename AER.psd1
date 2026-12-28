@@ -12,7 +12,7 @@
 RootModule = 'AER.psm1'
 
 # Version number of this module.
-ModuleVersion = '0.1.6'
+ModuleVersion = '0.1.7'
 
 # Supported PSEditions
 # CompatiblePSEditions = @()
@@ -83,7 +83,7 @@ PrivateData = @{
         # IconUri = ''
 
         # Release notes for this module.
-        # ReleaseNotes = 'https://github.com/KutiaIO/azure-estate-report'
+        ReleaseNotes = 'https://github.com/KutiaIO/azure-estate-report/blob/main/CHANGELOG.md'
 
         # Prerelease string of this module. Remove this line for stable releases.
         # Prerelease = 'alpha'

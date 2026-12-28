@@ -39,6 +39,15 @@ function Invoke-AerReport {
     Number of data collectors to run concurrently (1-10). Higher values finish faster but issue
     more API calls in parallel. Defaults to 4.
 
+.PARAMETER CompareWith
+    Folder of a report generated earlier. The Changes page then shows what was added, removed
+    or changed since that report.
+
+.PARAMETER Anonymize
+    Replace the names of subscriptions, resource groups, resources, people and tags, the IDs and
+    the IP addresses with labels such as resource-12, in the pages, the workbook and the PDF.
+    Types, regions, sizes and counts stay. Review the result before you share it.
+
 .PARAMETER SampleData
     Generate the report with a rich built-in sample dataset instead of connecting to Azure.
     This is useful for validating the HTML layout, navigation and tables without requiring
@@ -77,6 +86,16 @@ function Invoke-AerReport {
     Generates the offline report using built-in fake data so you can validate the layout.
 
 .EXAMPLE
+    Invoke-AerReport -OutputPath .\report-june -CompareWith .\report-may
+
+    Shows in the Changes page what is different since the report of May.
+
+.EXAMPLE
+    Invoke-AerReport -OutputPath .\report-to-share -Anonymize
+
+    Writes a report without real names, IDs or addresses.
+
+.EXAMPLE
     $r = Invoke-AerReport -PassThru
     $r.Resources
     $r.IndexHtml
@@ -105,6 +124,8 @@ function Invoke-AerReport {
         [string[]] $ExcludeSubscriptionName = @(),
         [ValidateRange(1, 10)]
         [int]      $MaxParallelCollectors = 4,
+        [string]   $CompareWith,
+        [switch]   $Anonymize,
         [switch]   $SampleData,
         [switch]   $OpenReport,
         [switch]   $PassThru
@@ -279,10 +300,15 @@ function Invoke-AerReport {
     Write-Host "v$version" -ForegroundColor DarkGray
     Write-Host '  ──────────────────────────────────────────────' -ForegroundColor DarkGray
 
+    # Read the earlier report first, so that a wrong path fails before the collection.
+    $previousData = if ($CompareWith) { Import-AerReportData -Path $CompareWith } else { $null }
+
     if ($SampleData) {
         Write-AerMsg '▶' Cyan 'Generating sample dataset…' 'Azure connection skipped'
         $reportData = New-AerSampleReportData -ModuleVersion $version -GeneratedAt $startedAt
         Write-AerMsg '✓' Green 'Sample dataset ready' "$($reportData.inventory.TotalResources) resources"
+        if (-not $previousData) { $previousData = New-AerSamplePreviousData $reportData }
+        $reportData = Complete-AerReportData -ReportData $reportData -PreviousData $previousData -Anonymize:$Anonymize
 
         Write-AerMsg '▶' Cyan 'Rendering HTML report…'
         $indexPath = New-AerReportSite -ReportData $reportData -OutputPath $OutputPath
@@ -466,6 +492,7 @@ function Invoke-AerReport {
             Account       = $ctx.Account
             DurationMs    = $durationMs
             ModuleVersion = $version
+            PortalUrl     = $ctx.PortalUrl
         }
         inventory        = $resultMap['inventory']
         security         = $resultMap['security']
@@ -490,6 +517,8 @@ function Invoke-AerReport {
         defender         = $resultMap['defender']
         collectionErrors = @($collectionErrors)
     }
+
+    $reportData = Complete-AerReportData -ReportData $reportData -PreviousData $previousData -Anonymize:$Anonymize
 
     # ── Phase 3 — Render the HTML site ───────────────────────────────────────
     Write-AerMsg '▶' Cyan 'Rendering HTML report…'

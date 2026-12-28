@@ -7,13 +7,16 @@ $ErrorActionPreference = 'Stop'
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 . (Join-Path $repoRoot 'Core\SampleData.ps1')
+. (Join-Path $repoRoot 'Core\Compare.ps1')
 . (Join-Path $repoRoot 'Renderer\Export.ps1')
 . (Join-Path $repoRoot 'Renderer\Assets\Style.ps1')
+. (Join-Path $repoRoot 'Renderer\Assets\Icons.ps1')
 . (Join-Path $repoRoot 'Renderer\Assets\Script.ps1')
 . (Join-Path $repoRoot 'Renderer\Dashboard.ps1')
 
 $version = (Import-PowerShellDataFile (Join-Path $repoRoot 'AER.psd1')).ModuleVersion
 $reportData = New-AerSampleReportData -ModuleVersion $version
+$reportData = Complete-AerReportData -ReportData $reportData -PreviousData (New-AerSamplePreviousData $reportData)
 $index = New-AerReportSite -ReportData $reportData -OutputPath $OutputPath
 
 [pscustomobject]@{
@@ -21,6 +24,6 @@ $index = New-AerReportSite -ReportData $reportData -OutputPath $OutputPath
     IndexHtml  = (Resolve-Path $index).Path
     Xlsx       = (Resolve-Path (Join-Path $OutputPath 'exports\aer-report.xlsx')).Path
     Pdf        = (Resolve-Path (Join-Path $OutputPath 'exports\aer-report.pdf')).Path
-    Pages      = 33
+    Pages      = $script:AerPages.Count
     Resources  = $reportData.inventory.TotalResources
 }
