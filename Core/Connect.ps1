@@ -22,7 +22,9 @@ function Resolve-AerContext {
         $context = Get-AzContext -ErrorAction Stop
     }
 
-    $subs = @(Get-AzSubscription -ErrorAction Stop | Where-Object { $_.State -eq 'Enabled' })
+    # Without the tenant, Get-AzSubscription also lists the other tenants of the account, which this session cannot query.
+    $tenant = if ($context.Tenant.Id) { @{ TenantId = $context.Tenant.Id } } else { @{} }
+    $subs = @(Get-AzSubscription @tenant -ErrorAction Stop | Where-Object { $_.State -eq 'Enabled' })
 
     if ($SubscriptionId -and $SubscriptionId.Count -gt 0) {
         $wanted = @($SubscriptionId | ForEach-Object { $_.Trim().ToLowerInvariant() })

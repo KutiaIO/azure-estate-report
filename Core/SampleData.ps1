@@ -394,6 +394,16 @@ foreach ($extra in @(
     }
 }
 
+$orphanDisks = @(for ($i = 1; $i -le 5; $i++) {
+    Add-Res $subscriptions[$i % 4] $rgs[$i % 3] ('disk-data-old-{0:00}' -f $i) 'Microsoft.Compute/disks' $regions[$i % $regions.Count]
+})
+# Some resources with tags that do not follow the rules of the sample.
+for ($i = 0; $i -lt $resourceList.Count; $i++) {
+    if ($i % 9 -eq 4) { $resourceList[$i].tags.PSObject.Properties.Remove('owner') }
+    if ($i % 13 -eq 6) { $resourceList[$i].tags.environment = 'Production' }
+    if ($i % 17 -eq 9) { $resourceList[$i].tags = $null }
+}
+
 $totalResources = $resourceList.Count
 $bySub = $resourceList | Group-Object subscriptionId | ForEach-Object {
     [pscustomobject]@{ SubscriptionId = $_.Name; SubscriptionName = $script:SubMap[$_.Name.ToLowerInvariant()]; Count = $_.Count }
@@ -407,7 +417,7 @@ $byRegion = $resourceList | Group-Object location | ForEach-Object {
 
 $advisorRecommendations = @(
     [pscustomobject]@{ Category='Security'; Impact='High'; Problem='Enable MFA for privileged identities'; Solution='Require phishing-resistant MFA for all admin roles.'; Resource='tenant-root'; ResourceType='Microsoft Entra ID'; ResourceId='/providers/Microsoft.Management/managementGroups/contoso-root'; SubscriptionId=$subscriptions[0].Id },
-    [pscustomobject]@{ Category='Cost'; Impact='High'; Problem='Right-size underutilized VMs'; Solution='Resize or stop low CPU virtual machines.'; Resource='vm-linux-07'; ResourceType='Microsoft.Compute/virtualMachines'; ResourceId=$vms[6].Id; SubscriptionId=$subscriptions[3].Id },
+    [pscustomobject]@{ Category='Cost'; Impact='High'; Problem='Right-size underutilized VMs'; Solution='Resize or stop low CPU virtual machines.'; Resource='vm-linux-07'; ResourceType='Microsoft.Compute/virtualMachines'; ResourceId=$vms[6].Id; SubscriptionId=$subscriptions[3].Id; MonthlySavings=1240.0; Currency='BRL' },
     [pscustomobject]@{ Category='Reliability'; Impact='High'; Problem='Enable zone redundancy for critical databases'; Solution='Move critical tiers to zone redundant configuration.'; Resource='sqlmi-core-prod'; ResourceType='Microsoft.Sql/managedInstances'; ResourceId=$relResources[2].id; SubscriptionId=$subscriptions[2].Id },
     [pscustomobject]@{ Category='Performance'; Impact='Medium'; Problem='Increase App Gateway instance count'; Solution='Configure autoscale minimum capacity above one instance.'; Resource='agw-prod-public'; ResourceType='Microsoft.Network/applicationGateways'; ResourceId=$lbResources[1].id; SubscriptionId=$subscriptions[1].Id },
     [pscustomobject]@{ Category='OperationalExcellence'; Impact='Medium'; Problem='Add resource locks to production shared services'; Solution='Apply CanNotDelete locks to shared platform resources.'; Resource='rg-platform-prod'; ResourceType='Microsoft.Resources/resourceGroups'; ResourceId="/subscriptions/$($subscriptions[0].Id)/resourceGroups/rg-platform-prod"; SubscriptionId=$subscriptions[0].Id }
@@ -426,18 +436,70 @@ foreach ($i in 1..14) {
     }
 }
 
+# The titles are the ones that the collectors use, so that each finding has its command.
+$rowsOf = { param($type, $take, $details) @($resourceList | Where-Object type -like $type | Select-Object -First $take | ForEach-Object {
+    $row = To-FindingResource $_
+    if ($details) { $row | Add-Member -NotePropertyName Details -NotePropertyValue @($details) }
+    $row
+}) }
 $secItems = @(
-    [pscustomobject]@{ Severity='Critical'; Title='Public management ports exposed'; ResourceType='microsoft.network/networksecuritygroups'; Count=7; Resources=@($resourceList | Where-Object type -like '*networksecuritygroups' | Select-Object -First 5 | ForEach-Object { To-FindingResource $_ }) },
-    [pscustomobject]@{ Severity='High'; Title='Key Vaults without purge protection'; ResourceType='microsoft.keyvault/vaults'; Count=5; Resources=@($resourceList | Where-Object type -like '*keyvault*' | Select-Object -First 3 | ForEach-Object { To-FindingResource $_ }) },
-    [pscustomobject]@{ Severity='Medium'; Title='Storage accounts allowing public network access'; ResourceType='microsoft.storage/storageaccounts'; Count=4; Resources=@($tableResources | ForEach-Object { To-FindingResource $_ }) },
-    [pscustomobject]@{ Severity='Low'; Title='Missing required ownership tag'; ResourceType='multiple'; Count=11; Resources=@($resourceList | Select-Object -First 8 | ForEach-Object { To-FindingResource $_ }) }
+    [pscustomobject]@{ Severity='Critical'; Title='Storage accounts with public access enabled'; ResourceType='microsoft.storage/storageaccounts'; Resources=(& $rowsOf '*/storageaccounts' 1) },
+    [pscustomobject]@{ Severity='High'; Title='NSGs with inbound Any/Any rules'; ResourceType='microsoft.network/networksecuritygroups'; Resources=(& $rowsOf '*/networksecuritygroups' 2 @('allow-any-rdp', 'allow-any-ssh')) },
+    [pscustomobject]@{ Severity='Medium'; Title='VMs without AMA or MDE extension'; ResourceType='microsoft.compute/virtualmachines'; Resources=@(& $rowsOf '*/virtualmachines' 4 | ForEach-Object { $_ | Add-Member -PassThru -NotePropertyName Details -NotePropertyValue @($(if ($_.Name -like 'vm-win*') { 'AzureMonitorWindowsAgent' } else { 'AzureMonitorLinuxAgent' })) }) },
+    [pscustomobject]@{ Severity='Info'; Title='Key Vaults with soft-delete disabled'; ResourceType='microsoft.keyvault/vaults'; Resources=(& $rowsOf '*/vaults' 1) }
 )
+$stoppedVms = @($vms | Where-Object Status -eq 'deallocated' | ForEach-Object {
+    $row = [pscustomobject]@{ Name=$_.Name; Type='compute/virtualmachines'; ResourceGroup=$_.ResourceGroup; SubscriptionName=$_.SubscriptionName; Id=$_.Id }
+    $row | Add-Member -NotePropertyName RelatedIds -NotePropertyValue @($_.Id -replace '/virtualMachines/(.+)$', '/disks/$1-os')
+    $row
+})
 $costItems = @(
-    [pscustomobject]@{ Title='Stopped VMs with attached premium disks'; ResourceType='microsoft.compute/virtualmachines'; Note='Deallocated compute still has paid storage attached'; Count=3; Resources=@($vms | Where-Object Status -eq 'deallocated' | Select-Object -First 3 | ForEach-Object { [pscustomobject]@{ Name=$_.Name; Type='microsoft.compute/virtualmachines'; ResourceGroup=$_.ResourceGroup; SubscriptionName=$_.SubscriptionName; Id=$_.Id } }) },
-    [pscustomobject]@{ Title='Unattached public IP addresses'; ResourceType='microsoft.network/publicipaddresses'; Note='Public IPs not associated with a NIC or load balancer'; Count=6; Resources=@($resourceList | Where-Object type -like '*publicipaddresses' | Select-Object -First 5 | ForEach-Object { To-FindingResource $_ }) },
-    [pscustomobject]@{ Title='Idle App Service Plans'; ResourceType='microsoft.web/serverfarms'; Note='Plans with no deployed apps or low utilization'; Count=2; Resources=@($webResources | Where-Object type -like '*serverfarms' | ForEach-Object { To-FindingResource $_ }) },
-    [pscustomobject]@{ Title='Oversized Log Analytics retention'; ResourceType='microsoft.operationalinsights/workspaces'; Note='Retention above target baseline for non-critical workspaces'; Count=4; Resources=@($resourceList | Where-Object type -like '*workspaces' | Select-Object -First 4 | ForEach-Object { To-FindingResource $_ }) }
+    [pscustomobject]@{ Title='Orphaned managed disks'; ResourceType='microsoft.compute/disks'; Note='Not attached to any VM'; Resources=@($orphanDisks | ForEach-Object { To-FindingResource $_ }) },
+    [pscustomobject]@{ Title='Unassociated public IP addresses'; ResourceType='microsoft.network/publicipaddresses'; Note='Not linked to any resource'; Resources=(& $rowsOf '*/publicipaddresses' 3) },
+    [pscustomobject]@{ Title='Stopped VMs still provisioned'; ResourceType='microsoft.compute/virtualmachines'; Note='Deallocated but still incurring storage costs'; Resources=$stoppedVms },
+    [pscustomobject]@{ Title='Empty App Service Plans'; ResourceType='microsoft.web/serverfarms'; Note='No apps deployed'; Resources=(& $rowsOf '*/serverfarms' 1) }
 )
+foreach ($item in @($secItems) + @($costItems)) { $item | Add-Member -NotePropertyName Count -NotePropertyValue @($item.Resources).Count }
+
+# Cost of the last 30 days, with a price by type of resource
+$prices = @(
+    @('*/managedinstances', 'SQL Managed Instance', 9840.5), @('*/managedclusters', 'Azure Kubernetes Service', 5210.8), @('*/virtualmachinescalesets', 'Virtual Machines', 2380.4)
+    @('*/virtualmachines', 'Virtual Machines', 890.25), @('*/redisenterprise', 'Azure Cache for Redis', 3920.6), @('*/redis', 'Azure Cache for Redis', 1240.9)
+    @('*/databaseaccounts', 'Azure Cosmos DB', 1810.3), @('*/databases', 'SQL Database', 1420.7), @('*/flexibleservers', 'Azure Database', 760.4)
+    @('*/servergroupsv2', 'Azure Cosmos DB', 1980.1), @('microsoft.kusto*', 'Azure Data Explorer', 2650.0), @('microsoft.databricks*', 'Azure Databricks', 3140.2)
+    @('microsoft.synapse*', 'Azure Synapse Analytics', 2210.6), @('microsoft.apimanagement*', 'API Management', 3530.0), @('*/applicationgateways', 'Application Gateway', 1290.7)
+    @('microsoft.cdn*', 'Azure Front Door', 1870.3), @('*/serverfarms', 'Azure App Service', 640.9), @('*/disks', 'Storage', 118.45), @('*/publicipaddresses', 'Virtual Network', 20.15)
+    @('*/storageaccounts', 'Storage', 410.6), @('microsoft.operationalinsights*', 'Log Analytics', 1130.75), @('*/registries', 'Container Registry', 96.3)
+    @('*/loadbalancers', 'Load Balancer', 102.4), @('*/containerapps', 'Azure Container Apps', 215.8), @('*/privateendpoints', 'Virtual Network', 41.7)
+)
+$spendRows = [System.Collections.Generic.List[object]]::new()
+$n = 0
+foreach ($r in $resourceList) {
+    $n++
+    $price = @($prices | Where-Object { $r.type -like $_[0] })[0]
+    if (-not $price) { continue }
+    $spendRows.Add([pscustomobject]@{
+        Name = $r.name; Type = $r.type; ResourceGroup = $r.resourceGroup; SubscriptionName = $script:SubMap[$r.subscriptionId.ToLowerInvariant()]
+        Service = $price[1]; Cost = [math]::Round($price[2] * (0.6 + ($n * 7 % 11) / 10), 2); Id = $r.id
+    })
+}
+foreach ($s in $stoppedVms) {
+    foreach ($row in @($spendRows | Where-Object Id -eq $s.Id)) { $null = $spendRows.Remove($row) }
+    $spendRows.Add([pscustomobject]@{ Name = "$($s.Name)-os"; Type = 'microsoft.compute/disks'; ResourceGroup = $s.ResourceGroup; SubscriptionName = $s.SubscriptionName; Service = 'Storage'; Cost = 186.32; Id = @($s.RelatedIds)[0] })
+}
+$spendTotal = [math]::Round(($spendRows | Measure-Object Cost -Sum).Sum, 2)
+$spend = [pscustomobject]@{
+    Currency = 'BRL'; Converted = $false
+    PeriodStart = $GeneratedAt.ToUniversalTime().Date.AddDays(-30).ToString('yyyy-MM-dd'); PeriodEnd = $GeneratedAt.ToUniversalTime().Date.AddDays(-1).ToString('yyyy-MM-dd')
+    Total = $spendTotal
+    Subscriptions = @(foreach ($s in $subscriptions) {
+        $own = [math]::Round((@($spendRows | Where-Object SubscriptionName -eq $s.Name) | Measure-Object Cost -Sum).Sum, 2)
+        [pscustomobject]@{ SubscriptionName = $s.Name; SubscriptionId = $s.Id; Cost = $own; Percent = [math]::Round($own / $spendTotal * 100, 1) }
+    }) | Sort-Object Cost -Descending
+    Services = @($spendRows | Group-Object Service | ForEach-Object { [pscustomobject]@{ Service = $_.Name; Cost = [math]::Round(($_.Group | Measure-Object Cost -Sum).Sum, 2) } } | Sort-Object Cost -Descending)
+    Resources = @($spendRows | Sort-Object Cost -Descending)
+    FailedSubscriptions = @()
+}
 
 $diagResources = @($resourceList | Select-Object -First 55 | ForEach-Object -Begin { $idx = 0 } -Process {
     $idx++
@@ -502,6 +564,7 @@ $machines = @($vms | Select-Object -First 14 | ForEach-Object -Begin { $idx = 0 
         SubscriptionName = $_.SubscriptionName
         ResourceGroup    = $_.ResourceGroup
         Location         = $_.Location
+        Os               = $_.Os
         AmaInstalled     = ($idx % 5 -ne 0)
         AmaVersion       = if ($idx % 5 -ne 0) { '1.31.1' } else { '' }
         Dcrs             = @("dcr-prod-$((($idx - 1) % 5) + 1)")
@@ -528,8 +591,8 @@ $policyItems = @(
     [pscustomobject]@{ Name='Require owner and costCenter tags'; Type='Policy'; Scope='/providers/Microsoft.Management/managementGroups/contoso-root'; Evaluated=$true; Compliant=$true; CompliancePercent=91; Id='/providers/Microsoft.Authorization/policyAssignments/require-tags'; Definition='Require tags on resources'; EnforcementMode='Default'; IdentityType='None'; Members=@(); Parameters=@([pscustomobject]@{ Name='tagNames'; Value='owner,costCenter' }); CompliantCount=317; NonCompliantCount=31 }
 )
 $policyRemItems = @(
-    [pscustomobject]@{ Policy='Deploy diagnostics to Log Analytics'; Assignment='deploy-diagnostics'; Scope='/providers/Microsoft.Management/managementGroups/contoso-root'; ResourceCount=104; Resources=@('vm-linux-04','redis-commerce-prod','cosmos-catalog-mongo','app-portal-prod','agw-prod-public') },
-    [pscustomobject]@{ Policy='Configure Defender plans'; Assignment='defender-baseline'; Scope='/subscriptions/44444444-4444-4444-4444-444444444444'; ResourceCount=12; Resources=@('Contoso Sandbox','law-sandbox','aks-sandbox-lab') }
+    [pscustomobject]@{ Policy='Deploy diagnostics to Log Analytics'; Assignment='deploy-diagnostics'; Scope='/providers/Microsoft.Management/managementGroups/contoso-root'; AssignmentId='/providers/Microsoft.Management/managementGroups/contoso-root/providers/Microsoft.Authorization/policyAssignments/deploy-diagnostics'; ReferenceId='deployDiagnosticSettings'; ResourceCount=104; Resources=@('vm-linux-04','redis-commerce-prod','cosmos-catalog-mongo','app-portal-prod','agw-prod-public') },
+    [pscustomobject]@{ Policy='Configure Defender plans'; Assignment='defender-baseline'; Scope='/subscriptions/44444444-4444-4444-4444-444444444444'; AssignmentId='/subscriptions/44444444-4444-4444-4444-444444444444/providers/Microsoft.Authorization/policyAssignments/defender-baseline'; ReferenceId=''; ResourceCount=12; Resources=@('Contoso Sandbox','law-sandbox','aks-sandbox-lab') }
 )
 
 $defenderSubs = foreach ($s in $subscriptions) {
@@ -608,6 +671,10 @@ $reportData = [pscustomobject]@{
         ByCategory           = @('Security','Reliability','Cost','Performance','OperationalExcellence') | ForEach-Object {
             $cat = $_; [pscustomobject]@{ Category=$cat; Count=@($advisorRecommendations | Where-Object Category -eq $cat).Count }
         }
+        Scores               = @(
+            [pscustomobject]@{ Category='Security'; Score=71.4 }, [pscustomobject]@{ Category='Reliability'; Score=64.0 }, [pscustomobject]@{ Category='Cost'; Score=78.2 }
+            [pscustomobject]@{ Category='Performance'; Score=92.5 }, [pscustomobject]@{ Category='OperationalExcellence'; Score=83.1 }
+        )
         Recommendations      = @($advisorRecommendations)
     }
     structure = [pscustomobject]@{
@@ -769,10 +836,23 @@ $reportData = [pscustomobject]@{
         }
         Recommendations = @($defRecs)
     }
+    spend = $spend
     collectionErrors = @()
 }
 
     return $reportData
+}
+
+# The tag rules of the sample, the same as in examples/tag-rules.json.
+function Get-AerSampleTagRules {
+    [pscustomobject]@{
+        Required = @(
+            [pscustomobject]@{ TagName = 'environment'; Allowed = @('prod', 'staging', 'test', 'dev', 'sandbox'); Pattern = '' }
+            [pscustomobject]@{ TagName = 'owner'; Allowed = @(); Pattern = '' }
+            [pscustomobject]@{ TagName = 'costCenter'; Allowed = @(); Pattern = '^cc-[0-9]{4}$' }
+        )
+        ExcludeTypes = @('microsoft.insights/*', 'microsoft.portal/dashboards')
+    }
 }
 
 # An earlier version of the sample, so that the Changes page has something to show.
@@ -798,5 +878,20 @@ function New-AerSamplePreviousData {
     }
     $previous.security.TotalGaps = [int]$previous.security.TotalGaps + 3
     $previous.cost.TotalWastedResources = [int]$previous.cost.TotalWastedResources + 3
+    # A lower score a month ago, and the points of the months before it.
+    foreach ($s in $previous.advisor.Scores) { $s.Score = [double]$s.Score - 6 }
+    $previous.spend.Total = [math]::Round([double]$previous.spend.Total * 1.08, 2)
+    Add-AerSavings -ReportData $previous
+    $tags = Get-AerTagCompliance -Resources $previous.inventory.ResourceList -Rules (Get-AerSampleTagRules) -SubscriptionMap $previous.inventory.SubscriptionMap
+    $previous | Add-Member -NotePropertyName tagCompliance -NotePropertyValue $tags -Force
+    $score = Get-AerScore -ReportData $previous
+    $older = foreach ($month in 5..1) {
+        $point = $score.History[0] | Select-Object *
+        $point.GeneratedAt = ([datetime]::UtcNow.AddDays(-30 * ($month + 1))).ToString('yyyy-MM-dd HH:mm:ss') + ' UTC'
+        foreach ($p in $point.PSObject.Properties) { if ($p.Value -is [int]) { $p.Value = $p.Value - $month * 2 - $month % 2 } }
+        $point
+    }
+    $score.History = @($older) + @($score.History)
+    $previous | Add-Member -NotePropertyName score -NotePropertyValue $score -Force
     return $previous
 }

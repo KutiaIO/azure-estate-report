@@ -1,9 +1,7 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0.0' }
 
 BeforeAll {
-    . "$PSScriptRoot/../Core/SampleData.ps1"
-    . "$PSScriptRoot/../Core/Anonymize.ps1"
-    . "$PSScriptRoot/../Core/Compare.ps1"
+    Get-ChildItem "$PSScriptRoot/../Core/*.ps1" | ForEach-Object { . $_.FullName }
     $script:current  = New-AerSampleReportData -ModuleVersion '0.0.0'
     $script:previous = New-AerSamplePreviousData $script:current
 }

@@ -31,4 +31,23 @@ Describe 'Get-AerSecurityGaps' {
         $result = Get-AerSecurityGaps -SubscriptionIds @('sub-1')
         $result.Items.Count | Should -Be 4
     }
+
+    It 'does not count a check that failed as zero' {
+        Mock Invoke-AerArgQuery { if ($Query -match 'storageaccounts') { throw 'Forbidden' }; [pscustomobject]@{ Count = 1 } }
+        $result = Get-AerSecurityGaps -SubscriptionIds @('sub-1') -WarningAction SilentlyContinue
+        $result.FailedChecks | Should -Be @('Storage accounts with public access enabled')
+        $result.Items.Title  | Should -Not -Contain 'Storage accounts with public access enabled'
+    }
+
+    It 'fails when no check worked' {
+        Mock Invoke-AerArgQuery { throw 'Forbidden' }
+        { Get-AerSecurityGaps -SubscriptionIds @('sub-1') -WarningAction SilentlyContinue } | Should -Throw '*Forbidden*'
+    }
+
+    It 'looks only at rules that allow traffic' {
+        Mock Invoke-AerArgQuery { [pscustomobject]@{ Count = 0 } }
+        $null = Get-AerSecurityGaps -SubscriptionIds @('sub-1')
+        Should -Invoke Invoke-AerArgQuery -ParameterFilter { $Query -match 'securityRules' -and $Query -match "access =~ 'Allow'" }
+        Should -Not -Invoke Invoke-AerArgQuery -ParameterFilter { $Query -match 'securityRules' -and $Query -notmatch "access =~ 'Allow'" }
+    }
 }

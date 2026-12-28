@@ -14,7 +14,7 @@ function Get-AerNetwork {
         try {
             while (-not [string]::IsNullOrWhiteSpace($path)) {
                 $resp = Invoke-AzRestMethod -Method GET -Path $path -ErrorAction Stop
-                if ($resp.StatusCode -ne 200) { break }
+                if ($resp.StatusCode -ne 200) { Write-Warning "[Network.rest] Azure answered with status $($resp.StatusCode)."; break }
                 $body = $resp.Content | ConvertFrom-Json
                 $n += @($body.value).Count
                 $path = if ($body.nextLink) { ([uri]$body.nextLink).PathAndQuery } else { $null }
@@ -37,6 +37,7 @@ resources
     'microsoft.network/routetables','microsoft.network/ddosprotectionplans',
     'microsoft.network/trafficmanagerprofiles','microsoft.apimanagement/service',
     'microsoft.network/dnszones','microsoft.network/privatednszones')
+| where type !~ 'microsoft.cdn/profiles' or sku.name in~ ('Standard_AzureFrontDoor','Premium_AzureFrontDoor')
 | summarize c = count() by type = tolower(type)
 '@
         foreach ($r in $rows) { $cnt[$r.type] = [int]$r.c }
@@ -62,8 +63,8 @@ resources
         $u = Invoke-AerArgQuery -SubscriptionIds $SubscriptionIds -Query @'
 resources
 | where type =~ 'microsoft.network/virtualnetworks'
-| mv-expand subnet = properties.subnets
-| extend prefix = tostring(subnet.properties.addressPrefix)
+| mv-expand subnet = properties.subnets limit 2000
+| extend prefix = iff(isnotempty(subnet.properties.addressPrefix), tostring(subnet.properties.addressPrefix), tostring(subnet.properties.addressPrefixes[0]))
 | where isnotempty(prefix) and prefix !contains ':'
 | extend mask = toint(split(prefix, '/')[1])
 | where isnotempty(mask)

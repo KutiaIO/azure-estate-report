@@ -30,10 +30,20 @@ Describe 'Get-AerAdvisorSummary' {
         $result.HighImpactCount | Should -Be 2
     }
 
+    It 'counts HighAvailability, the name in the API, as Reliability' {
+        Mock Invoke-AzRestMethod {
+            [pscustomobject]@{ StatusCode = 200; Content = '{"value":[{"properties":{"category":"HighAvailability","impact":"High"}}]}' }
+        }
+        $result = Get-AerAdvisorSummary -SubscriptionIds @('sub-1')
+        ($result.ByCategory | Where-Object Category -eq 'Reliability').Count | Should -Be 1
+        $result.Recommendations[0].Category | Should -Be 'Reliability'
+    }
+
     It 'returns 0 recommendations when API returns 403' {
         Mock Invoke-AzRestMethod { [pscustomobject]@{ StatusCode = 403; Content = '{}' } }
-        $result = Get-AerAdvisorSummary -SubscriptionIds @('sub-1')
+        $result = Get-AerAdvisorSummary -SubscriptionIds @('sub-1') -WarningVariable warnings -WarningAction SilentlyContinue
         $result.TotalRecommendations | Should -Be 0
+        "$warnings" | Should -Match '403'
     }
 
     It 'returns all 5 standard categories even when some have 0 recommendations' {

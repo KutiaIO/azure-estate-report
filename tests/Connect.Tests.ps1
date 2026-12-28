@@ -2,7 +2,7 @@
 
 BeforeAll {
     function Get-AzContext { }
-    function Get-AzSubscription { }
+    function Get-AzSubscription { param($TenantId) }
     . "$PSScriptRoot/../Core/Connect.ps1"
 }
 
@@ -24,6 +24,11 @@ Describe 'Resolve-AerContext' {
 
     It 'keeps only enabled subscriptions' {
         (Resolve-AerContext).SubscriptionIds | Should -Be @('AAA', 'bbb')
+    }
+
+    It 'asks only for the subscriptions of the tenant in use' {
+        $null = Resolve-AerContext
+        Should -Invoke Get-AzSubscription -Times 1 -Exactly -ParameterFilter { $TenantId -eq 'tenant-1' }
     }
 
     It 'filters by ID without looking at the case' {

@@ -12,7 +12,7 @@ function Get-AerPolicy {
         $SubscriptionMap.PSObject.Properties | ForEach-Object { $subLookup[$_.Name] = $_.Value }
     }
     function Pctg($part, $total) { if ($total -gt 0) { [int][math]::Round($part / $total * 100) } else { $null } }
-    function FromJson($s) { if ($s -and "$s" -ne 'null') { try { $s | ConvertFrom-Json } catch { $null } } else { $null } }
+    function FromJson($s) { if ($s -and "$s" -ne 'null') { try { $s | ConvertFrom-Json } catch { } } }   # nothing, not $null, so that @() is empty
     function Leaf($id) { if ($id) { ($id -split '/')[-1] } else { '' } }
     function EffName($a) {
         switch ($a) {
@@ -49,7 +49,7 @@ function Get-AerPolicy {
             $body = @{ query = $query; options = $opts } | ConvertTo-Json -Depth 5
             try {
                 $r = Invoke-AzRestMethod -Method POST -Path "/providers/Microsoft.ResourceGraph/resources?api-version=2021-03-01" -Payload $body
-                if ($r.StatusCode -lt 200 -or $r.StatusCode -ge 300) { break }
+                if ($r.StatusCode -lt 200 -or $r.StatusCode -ge 300) { Write-Warning "[Policy.arg] Azure answered with status $($r.StatusCode)."; break }
                 $j = $r.Content | ConvertFrom-Json
                 foreach ($d in @($j.data)) { $rows.Add($d) }
                 $skipToken = $j.'$skipToken'
@@ -102,7 +102,7 @@ policyresources
             $defIdL = ("$($a.defId)").ToLowerInvariant()
             $isInit = $defIdL -like '*/policysetdefinitions/*'
             if ($isInit) { $initiativeAssign++ } else { $policyAssign++ }
-            $members = if ($isInit) { @($setMembers[$defIdL]) } else { @() }
+            $members = if ($isInit) { @($setMembers[$defIdL] ?? @()) } else { @() }
             $defDisplay = $defName[$defIdL] ?? (Leaf $defIdL)
             $params = FromJson $a.parameters
             $paramList = @()
@@ -211,6 +211,8 @@ policyresources
                             Policy     = $(if ($row.policyDefinitionName) { "$($row.policyDefinitionName)" } elseif ($ref) { $ref } else { 'Policy' })
                             Assignment = $(if ($row.policyAssignmentName) { "$($row.policyAssignmentName)" } else { (Leaf $aId) })
                             Scope      = (ScopeLabel ($row.policyAssignmentScope ? $row.policyAssignmentScope : $aId))
+                            AssignmentId = $aId
+                            ReferenceId  = $ref
                             Resources  = [System.Collections.Generic.List[string]]::new()
                         }
                     }
@@ -241,7 +243,7 @@ policyresources
         } catch { Write-Warning "[Policy.remediations:$sub] $($_.Exception.Message)" }
     }
     $remItems = $remGroups.Values | ForEach-Object {
-        [pscustomobject]@{ Policy = $_.Policy; Assignment = $_.Assignment; Scope = $_.Scope; ResourceCount = @($_.Resources).Count; Resources = @($_.Resources) }
+        [pscustomobject]@{ Policy = $_.Policy; Assignment = $_.Assignment; Scope = $_.Scope; AssignmentId = $_.AssignmentId; ReferenceId = $_.ReferenceId; ResourceCount = @($_.Resources).Count; Resources = @($_.Resources) }
     } | Sort-Object ResourceCount -Descending
     $remTasksTop = @($remTasks | Sort-Object { try { [datetime]$_.CreatedOn } catch { [datetime]::MinValue } } -Descending | Select-Object -First 10 |
         ForEach-Object { $_.CreatedOn = $(if ($_.CreatedOn -is [datetime]) { $_.CreatedOn.ToString('yyyy-MM-dd HH:mm') } elseif ($_.CreatedOn) { ("$($_.CreatedOn)" -replace 'T', ' ' -replace 'Z$', '' -replace '\..*$', '') } else { '' }); $_ })
@@ -255,7 +257,7 @@ policyresources
             $apply = 'groupby((policyAssignmentId,complianceState,policyDefinitionAction),aggregate($count as count))'
             $path = "/subscriptions/$sub/providers/Microsoft.PolicyInsights/policyStates/latest/queryResults?api-version=2019-10-01&`$apply=" + [uri]::EscapeDataString($apply)
             $r = Invoke-AzRestMethod -Method POST -Path $path
-            if ($r.StatusCode -lt 200 -or $r.StatusCode -ge 300) { continue }
+            if ($r.StatusCode -lt 200 -or $r.StatusCode -ge 300) { Write-Warning "[Policy.compliance:$sub] Azure answered with status $($r.StatusCode)."; continue }
             foreach ($row in @(($r.Content | ConvertFrom-Json).value)) {
                 $aid = ("$($row.policyAssignmentId)").ToLowerInvariant()
                 $cs  = "$($row.complianceState)"

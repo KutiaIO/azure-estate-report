@@ -1,0 +1,11 @@
+{
+  "required": [
+    { "name": "environment", "allowed": ["prod", "staging", "test", "dev", "sandbox"] },
+    { "name": "owner" },
+    { "name": "costCenter", "pattern": "^cc-[0-9]{4}$" }
+  ],
+  "excludeTypes": [
+    "microsoft.insights/*",
+    "microsoft.portal/dashboards"
+  ]
+}

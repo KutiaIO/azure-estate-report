@@ -13,7 +13,7 @@ function Get-AerDataCollection {
     }
     function SubName($id) { if (-not $id) { return 'Unknown' }; $n = $subLookup[$id.ToLowerInvariant()]; if ($n) { $n } else { $id } }
     function Leaf($id) { if ($id) { ($id -split '/')[-1] } else { '' } }
-    function FromJson($s) { if ($s -and "$s" -ne 'null') { try { $s | ConvertFrom-Json } catch { $null } } else { $null } }
+    function FromJson($s) { if ($s -and "$s" -ne 'null') { try { $s | ConvertFrom-Json } catch { } } }   # nothing, not $null, so that @() is empty
     function ArgRows($query) { Expand-AerRows (Invoke-AerArgQuery -SubscriptionIds $SubscriptionIds -Query $query) }
 
     # ── Data Collection Rules (nested fields projected as JSON strings so the
@@ -38,6 +38,7 @@ resources
             $dests = [System.Collections.Generic.List[object]]::new()
             if ($dp) {
                 foreach ($la in @($dp.logAnalytics)) {
+                    if (-not $la) { continue }
                     $tid = ("$($la.workspaceResourceId)").ToLowerInvariant()
                     $nm  = if ($la.workspaceResourceId) { Leaf $la.workspaceResourceId } else { "$($la.name)" }
                     if (-not $nm) { $nm = 'Log Analytics' }
@@ -52,6 +53,7 @@ resources
                     if ($idl) { $dcrDestEdges.Add([pscustomobject]@{ From = $idl; To = 'ammetrics' }) }
                 }
                 foreach ($ma in @($dp.monitoringAccounts)) {
+                    if (-not $ma) { continue }
                     $tid = ("$($ma.accountResourceId)").ToLowerInvariant(); $nm = if ($ma.accountResourceId) { Leaf $ma.accountResourceId } else { "$($ma.name)" }
                     if (-not $nm) { $nm = 'Azure Monitor Workspace' }
                     $dests.Add([pscustomobject]@{ Type = 'Azure Monitor Workspace'; Name = $nm })
@@ -112,12 +114,13 @@ resources
     # ── Machines (VM + Arc) and AMA extension state ──────────────────────────
     $machineRecs = @{}    # lower id -> record
     try {
-        foreach ($m in (ArgRows "resources | where type in~ ('microsoft.compute/virtualmachines','microsoft.hybridcompute/machines') | project id, name, subscriptionId, resourceGroup, location, type = tolower(type)")) {
+        foreach ($m in (ArgRows "resources | where type in~ ('microsoft.compute/virtualmachines','microsoft.hybridcompute/machines') | project id, name, subscriptionId, resourceGroup, location, type = tolower(type), os = strcat(tostring(properties.storageProfile.osDisk.osType), tostring(properties.osType))")) {
             if (-not $m.id) { continue }
             $machineRecs[$m.id.ToLowerInvariant()] = [pscustomobject]@{
                 Name = "$($m.name)"; Id = "$($m.id)"
                 SubscriptionName = (SubName $m.subscriptionId); ResourceGroup = "$($m.resourceGroup)"; Location = "$($m.location)"
                 Kind = if ($m.type -like '*hybridcompute*') { 'Arc' } else { 'VM' }
+                Os = if ($m.os -like '*windows*') { 'Windows' } elseif ($m.os -like '*linux*') { 'Linux' } else { '' }
                 AmaInstalled = $false; AmaVersion = ''
                 Dcrs = [System.Collections.Generic.List[string]]::new()
                 Dces = [System.Collections.Generic.List[string]]::new()
@@ -168,7 +171,7 @@ resources
     $machines = foreach ($m in $machineRecs.Values) {
         [pscustomobject]@{
             Name = $m.Name; Id = $m.Id; SubscriptionName = $m.SubscriptionName; ResourceGroup = $m.ResourceGroup
-            Location = $m.Location; Kind = $m.Kind; AmaInstalled = $m.AmaInstalled; AmaVersion = $m.AmaVersion
+            Location = $m.Location; Kind = $m.Kind; Os = $m.Os; AmaInstalled = $m.AmaInstalled; AmaVersion = $m.AmaVersion
             Dcrs = @($m.Dcrs); Dces = @($m.Dces)
         }
     }

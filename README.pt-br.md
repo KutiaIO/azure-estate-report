@@ -19,6 +19,11 @@ O **AER** é um módulo PowerShell 7 que conecta no Azure com as suas credenciai
 
 - **Um comando, o ambiente inteiro.** O `Invoke-AerReport` descobre todas as subscriptions que você tem acesso e produz um relatório completo.
 - **100% somente leitura.** O AER nunca cria, altera ou exclui nada no Azure. Seguro para rodar em produção.
+- **Custo real.** O que o Azure cobrou nos últimos 30 dias por assinatura, serviço e recurso, e quanto cada achado de custo pode economizar, na sua moeda de cobrança ou em dólares.
+- **Nota Well-Architected.** Uma nota de 0 a 100 para cada pilar, com a evolução de um relatório para o outro.
+- **Um comando para cada achado.** O comando da CLI do Azure que corrige, pronto para copiar, com o risco. O AER não executa nenhum.
+- **As suas regras de tags.** Defina as tags que todo recurso precisa ter e veja quais não seguem.
+- **Português e inglês.** As páginas, a planilha e o PDF no idioma que você escolher.
 - **Saída totalmente offline.** O relatório é HTML/CSS/JS puro com os dados embutidos — compartilhe a pasta, abra numa máquina isolada, anexe a um chamado.
 - **Exports executivos em XLSX e PDF.** A página inicial inclui botões para baixar um workbook Excel com dashboard rico e um PDF pronto para compartilhamento.
 - **Compare e compartilhe.** Veja o que mudou desde um relatório anterior, ou esconda os nomes reais antes de compartilhar.
@@ -29,15 +34,15 @@ O **AER** é um módulo PowerShell 7 que conecta no Azure com as suas credenciai
 
 | Área | Páginas |
 |------|---------|
-| **Assessment** | Visão geral · Inventário de Recursos · Cloud Structure (management groups & subscriptions) · Azure Advisor · Mudanças desde um relatório anterior |
+| **Assessment** | Visão geral · Inventário de Recursos · Nota Well-Architected · Cloud Structure (management groups & subscriptions) · Azure Advisor · Custo por assinatura · Mudanças desde um relatório anterior |
 | **Compute** | Virtual Machines · Virtual Machine Scale Sets |
 | **Databases** | Visão geral · Relacionais (incl. SQL em VM) · NoSQL · Cache · Analytics · Table Storage |
 | **Applications** | Visão geral · Web / App Services · Functions & Logic Apps · Containers · API & Integration · AKS |
 | **Network** | Visão geral (utilização de IPs, DNS, balanceadores) · Virtual Networks (subnets, UDRs, diagrama de peering) · Load Balancers |
 | **Observability** | Visão de cobertura · Diagnostic Settings · AMA & Data Collection (diagrama VM→DCR→destino) · Inventário (Log Analytics / App Insights) |
-| **Policy** | Visão geral (compliance, assignments por efeito) · Exemptions · Remediation |
+| **Policy** | Visão geral (compliance, assignments por efeito) · Exemptions · Remediation · Conformidade de tags |
 | **Security** | Defender for Cloud (cobertura de planos) · Recommendations |
-| **Findings** | Otimização de custo · Recomendações de observabilidade · General (gaps de segurança/config) |
+| **Findings** | Otimização de custo (com a economia) · Recomendações de observabilidade · General (gaps de segurança/config) — cada achado com o comando que corrige |
 
 Toda tabela de dados tem busca global, filtros multi-seleção por coluna, ocultar/exibir colunas (persistido), redimensionamento de colunas, paginação e um menu sanfona de detalhes.
 
@@ -47,10 +52,10 @@ Além do HTML offline, cada execução gera uma pasta `exports/` dentro do `-Out
 
 | Arquivo | Conteúdo |
 |---------|----------|
-| `exports/aer-report.xlsx` | Workbook Excel com primeira aba **Dashboard**, KPIs executivos, distribuição do estate, painéis de compute, sinais operacionais e abas técnicas/executivas para inventário, findings, Advisor, Defender, Policy, dados, aplicações e erros de coleta. |
-| `exports/aer-report.pdf` | Relatório PDF em formato paisagem com capa executiva, métricas principais e páginas tabeladas para inventário, findings de segurança/custo e recomendações do Azure Advisor. |
+| `exports/aer-report.xlsx` | Workbook Excel com primeira aba **Dashboard**, KPIs executivos, distribuição do estate, painéis de compute, sinais operacionais e abas técnicas/executivas para nota, custo, inventário, findings, comandos de correção, tags, Advisor, Defender, Policy, dados, aplicações e erros de coleta. |
+| `exports/aer-report.pdf` | Relatório PDF em formato paisagem com capa executiva, métricas principais e páginas tabeladas para nota, custo, tags, inventário, findings de segurança/custo e recomendações do Azure Advisor. |
 
-Os links aparecem na página inicial do relatório HTML, no topo e no painel de export. Os arquivos são gerados localmente junto com o relatório e não dependem de serviços externos.
+Os botões para baixar ficam no topo da página de visão geral. Os arquivos são gerados localmente junto com o relatório e não dependem de serviços externos.
 
 ---
 
@@ -63,6 +68,14 @@ Import-Module ./AER.psd1 -Force
 Invoke-AerReport -SampleData -OutputPath ./output-test/sample -OpenReport
 ```
 
+### Em português
+
+Com `-Language pt-BR`:
+
+![Visão geral em português](assets/images/assessment-overview-ptbr.png)
+
+As outras imagens são do relatório em inglês, que é o padrão.
+
 ### Assessment
 
 | Visão geral | Inventário |
@@ -73,9 +86,13 @@ Invoke-AerReport -SampleData -OutputPath ./output-test/sample -OpenReport
 |-----------------|---------------|
 | ![Cloud structure](assets/images/assessment-cloudStructure.png) | ![Azure Advisor](assets/images/assessment-advisor.png) |
 
-| Mudanças |
-|----------|
-| ![Mudanças desde um relatório anterior](assets/images/assessment-changes.png) |
+| Nota Well-Architected | Custo por assinatura |
+|-----------------------|----------------------|
+| ![Nota Well-Architected](assets/images/assessment-score.png) | ![Custo por assinatura](assets/images/assessment-cost.png) |
+
+| Mudanças | Tema escuro |
+|----------|-------------|
+| ![Mudanças desde um relatório anterior](assets/images/assessment-changes.png) | ![Visão geral no tema escuro](assets/images/assessment-overview-dark.png) |
 
 ### Compute
 
@@ -125,6 +142,10 @@ Invoke-AerReport -SampleData -OutputPath ./output-test/sample -OpenReport
 |-----------------------|------------|-------------|
 | ![Visão geral de Policy](assets/images/policy-overview.png) | ![Policy exemptions](assets/images/policy-exemption.png) | ![Policy remediation](assets/images/policy-remediation.png) |
 
+| Conformidade de tags |
+|----------------------|
+| ![Conformidade de tags](assets/images/policy-tags.png) |
+
 | Visão geral de Security | Security Recommendations |
 |-------------------------|--------------------------|
 | ![Visão geral de Security](assets/images/security-overview.png) | ![Security recommendations](assets/images/security-recommendation.png) |
@@ -145,6 +166,7 @@ Invoke-AerReport -SampleData -OutputPath ./output-test/sample -OpenReport
 - **RBAC no escopo alvo**:
   - `Reader` — mínimo, para o inventário e a maioria das páginas
   - `Monitoring Reader` — recomendado, para dados de observabilidade mais ricos
+  - `Cost Management Reader` — para o custo e a economia. *Reader* também funciona na maioria dos contratos, quando o dono da cobrança permite que os usuários vejam os valores. Sem acesso, as páginas avisam que o custo não foi lido
   - Para ler app settings de App Services (cobertura de App Insights) é necessário `Microsoft.Web/sites/config/list/Action` ; com *Reader* simples esse sinal é ignorado sem erro. App settings podem conter segredos: o AER só procura os nomes do Application Insights e não grava nenhuma configuração no relatório ([detalhes](https://kutiaio.github.io/azure-estate-report/pt/guide.html#permissions)).
 
 ## 📦 Instalação
@@ -176,13 +198,13 @@ Invoke-AerReport -SampleData -OutputPath .\aer-sample -OpenReport
 ```
 
 ```
-  AER · Azure Estate Report v0.1.7
+  AER · Azure Estate Report v0.2.0
   ──────────────────────────────────────────────
   ▶ Resolving Azure context…
   ✓ Signed in as voce@contoso.com  tenant: contoso.onmicrosoft.com
   ✓ 21 subscription(s) in scope
-  ▶ Collecting estate data…  21 collectors · parallelism 4
-  ✓ Collected all 21 data sets
+  ▶ Collecting estate data…  22 collectors · parallelism 4
+  ✓ Collected all 22 data sets
   ▶ Rendering HTML report…
   ✓ Report generated  C:\...\aer-report\index.html
   ✓ Excel export      C:\...\aer-report\exports\aer-report.xlsx
@@ -215,6 +237,12 @@ Invoke-AerReport -ExcludeSubscriptionName 'Sandbox','Lab' -MaxParallelCollectors
 # Mostrar o que mudou desde um relatório anterior
 Invoke-AerReport -OutputPath .\relatorio-junho -CompareWith .\relatorio-maio
 
+# Conferir as tags com as suas regras
+Invoke-AerReport -TagRules .\tag-rules.json
+
+# Relatório em português, com o custo em dólares
+Invoke-AerReport -Language pt-BR -Currency USD
+
 # Relatório sem nomes, IDs e endereços reais
 Invoke-AerReport -OutputPath .\relatorio-sem-nomes -Anonymize
 
@@ -227,7 +255,7 @@ Invoke-AerReport -SampleData -OutputPath .\aer-sample -OpenReport
 
 # Capturar um objeto de sumário para automação
 $r = Invoke-AerReport -PassThru
-$r.Resources; $r.IndexHtml; $r.ExcelWorkbook; $r.PdfReport
+$r.Resources; $r.Score; $r.MonthlyCost; $r.MonthlySavings; $r.IndexHtml; $r.ExcelWorkbook; $r.PdfReport
 ```
 
 ### Parâmetros
@@ -238,11 +266,39 @@ $r.Resources; $r.IndexHtml; $r.ExcelWorkbook; $r.PdfReport
 | `-SubscriptionId` | string[] | *(todas)* | Um ou mais IDs de subscription a incluir. |
 | `-ExcludeSubscriptionName` | string[] | *(nenhuma)* | Exclui as subscriptions que têm este texto em qualquer parte do nome (sem distinção de maiúsculas). |
 | `-MaxParallelCollectors` | int (1–10) | `4` | Quantos coletores rodam em paralelo. |
-| `-CompareWith` | string | *(nenhuma)* | Pasta de um relatório anterior. A página Changes mostra o que foi adicionado, removido ou alterado desde então. |
+| `-CompareWith` | string | *(nenhuma)* | Pasta de um relatório anterior. A página Changes mostra o que foi adicionado, removido ou alterado desde então, e a nota guarda o histórico. |
+| `-TagRules` | string | *(nenhum)* | Arquivo JSON com as tags que todo recurso precisa ter. Veja [Regras de tags](#regras-de-tags). |
+| `-Currency` | `Billing`, `USD` | `Billing` | Moeda do custo. Com assinaturas cobradas em mais de uma moeda, o relatório usa dólares. |
+| `-Language` | `en`, `pt-BR` | `en` | Idioma das páginas, da planilha e do PDF. O texto que o Azure escreve, como as recomendações do Advisor, continua em inglês. |
 | `-Anonymize` | switch | off | Troca nomes, IDs e endereços por rótulos como `resource-12`. [Confira o resultado](https://kutiaio.github.io/azure-estate-report/pt/guide.html#share) antes de compartilhar. |
 | `-SampleData` | switch | off | Gera um relatório rico com dados fake sem conectar no Azure. Útil para screenshots, demos e validação de layout. |
 | `-OpenReport` | switch | off | Abre o relatório no navegador ao terminar. |
 | `-PassThru` | switch | off | Retorna um objeto de sumário (caminhos, contagens, duração). |
+
+### Regras de tags
+
+Escreva as regras em um arquivo JSON, como o [examples/tag-rules.json](examples/tag-rules.json), e informe o caminho com `-TagRules`:
+
+```json
+{
+  "required": [
+    { "name": "owner" },
+    { "name": "environment", "allowed": ["prod", "test", "dev"] },
+    { "name": "costCenter", "pattern": "^cc-[0-9]{4}$" }
+  ],
+  "excludeTypes": ["microsoft.network/networkwatchers"]
+}
+```
+
+- `allowed` é a lista de valores aceitos e `pattern` é uma expressão regular. Uma regra só com o nome aceita qualquer valor.
+- O Azure ignora maiúsculas e minúsculas no nome da tag, e o AER também. Já o valor precisa ser igual.
+- `excludeTypes` deixa tipos de recurso de fora. Aceita `*`, como `microsoft.insights/*`.
+
+### Como a nota é calculada
+
+Cada pilar é a média dos sinais que o relatório conseguiu ler, de 0 a 100, e a nota geral é a média dos pilares. Os sinais são a pontuação do Azure Advisor, as avaliações do Defender for Cloud, as verificações da página General, o custo sem desperdício, as configurações de diagnóstico, o Azure Monitor Agent, a conformidade de políticas e as suas regras de tags. A página da nota lista cada um com o seu valor. Ela serve para acompanhar a evolução e não é a avaliação oficial da Microsoft.
+
+Para ver a evolução, compare cada relatório com o anterior: `Invoke-AerReport -OutputPath .\relatorio-junho -CompareWith .\relatorio-maio`.
 
 Ajuda completa no console:
 
@@ -267,6 +323,10 @@ AER.psd1 / AER.psm1          Manifest + loader do módulo (faz dot-source de tud
 Public/Invoke-AERReport.ps1  Orquestrador (contexto → coleta paralela → render)
 Core/ResourceGraph.ps1       Helper de query ARG, expansor de linhas columnar-safe, batch ARM, agregadores
 Core/Compare.ps1             O que mudou entre dois relatórios
+Core/Savings.ps1             O custo de cada recurso dos achados de custo
+Core/Score.ps1               A nota de cada pilar
+Core/Tags.ps1                As regras de tags e quem segue
+Core/Remediation.ps1         O comando que corrige cada achado
 Core/Anonymize.ps1           Rótulos no lugar de nomes, IDs e endereços
 Collectors/*.ps1             Uma função Get-Aer* por domínio → retorna um objeto simples
 Renderer/
@@ -275,6 +335,8 @@ Renderer/
   Assets/Script.ps1          O app vanilla-JS (IIFE única) — tabelas, gráficos, diagramas
   Assets/Icons.ps1           Os ícones (Lucide)
   Assets/Style.ps1           A folha de estilos, com os temas claro e escuro
+  Assets/Strings.ps1         Os textos em português
+examples/tag-rules.json      Um exemplo para o -TagRules
 ```
 
 O fluxo: os **coletores** consultam o Azure e retornam objetos PowerShell → o orquestrador serializa em `window.AerData` → o **renderer** emite um HTML por página mais os `assets/` compartilhados (style.css, app.js, data.js) → o exportador cria `exports/aer-report.xlsx` e `exports/aer-report.pdf`. O JS lê o `AerData` e monta a UI no cliente.
@@ -311,6 +373,7 @@ Invoke-AerReport -OutputPath ./output-test   # ./output-test está no .gitignore
 2. **Conecte** em `Public/Invoke-AERReport.ps1` (quatro pontos): o array `$collectors`, o switch `$collectorFile`, o switch `$data` e a chave em `$reportData`.
 3. **Página** — em `Renderer/Dashboard.ps1`: adicione uma entrada em `$script:AerPages`, um `navItem` no menu e um scaffold HTML em `Get-AerPageContent`.
 4. **Render** — em `Renderer/Assets/Script.ps1`: leia `d.minhaCoisa` e monte a UI (reaproveite `initDataTable`, `renderDonut`, `renderBars`, `setHeader`, `kvGrid` e os helpers de pills).
+5. **Idioma** — coloque o texto para pessoas dentro de `T('...')`, em inglês, e adicione a linha dele em `Renderer/Assets/Strings.ps1`. Um teste encontra os textos sem tradução.
 
 ### Convenções & armadilhas (aprendidas na prática)
 

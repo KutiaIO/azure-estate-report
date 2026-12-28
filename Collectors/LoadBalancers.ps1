@@ -19,7 +19,7 @@ function Get-AerLoadBalancers {
         try {
             while (-not [string]::IsNullOrWhiteSpace($path)) {
                 $resp = Invoke-AzRestMethod -Method GET -Path $path -ErrorAction Stop
-                if ($resp.StatusCode -ne 200) { break }
+                if ($resp.StatusCode -ne 200) { Write-Warning "[LoadBalancers.rest] Azure answered with status $($resp.StatusCode)."; break }
                 $b = $resp.Content | ConvertFrom-Json
                 foreach ($v in @($b.value)) { $out.Add($v) }
                 $path = if ($b.nextLink) { ([uri]$b.nextLink).PathAndQuery } else { $null }
@@ -42,11 +42,12 @@ function Get-AerLoadBalancers {
     foreach ($r in (& $arg "resources | where type =~ 'microsoft.network/loadbalancers' | project id, name, subscriptionId, resourceGroup, location, sku = tostring(sku.name), rules = properties.loadBalancingRules, pools = properties.backendAddressPools, probes = properties.probes, tags")) {
         $poolMap = ById $r.pools; $probeMap = ById $r.probes
         $eps = foreach ($rule in @($r.rules)) {
+            if (-not $rule) { continue }
             $pool = Get-ByRef $poolMap $rule.properties.backendAddressPool
             $servers = @()
             if ($pool) {
                 foreach ($a in @($pool.properties.loadBalancerBackendAddresses)) { if ($a.properties.ipAddress) { $servers += $a.properties.ipAddress } }
-                $nic = @($pool.properties.backendIPConfigurations).Count
+                $nic = @($pool.properties.backendIPConfigurations | Where-Object { $_ }).Count
                 if (-not @($servers).Count -and $nic) { $servers += "$nic backend NIC(s)" }
             }
             $probe = Get-ByRef $probeMap $rule.properties.probe
@@ -65,6 +66,7 @@ function Get-AerLoadBalancers {
     foreach ($r in (& $arg "resources | where type =~ 'microsoft.network/applicationgateways' | project id, name, subscriptionId, resourceGroup, location, sku = tostring(sku.name), listeners = properties.httpListeners, fports = properties.frontendPorts, pools = properties.backendAddressPools, settings = properties.backendHttpSettingsCollection, rules = properties.requestRoutingRules, probes = properties.probes, tags")) {
         $lMap = ById $r.listeners; $fpMap = ById $r.fports; $poolMap = ById $r.pools; $setMap = ById $r.settings
         $eps = foreach ($rule in @($r.rules)) {
+            if (-not $rule) { continue }
             $listener = Get-ByRef $lMap $rule.properties.httpListener
             $fport = if ($listener) { Get-ByRef $fpMap $listener.properties.frontendPort } else { $null }
             $pool = Get-ByRef $poolMap $rule.properties.backendAddressPool
@@ -88,7 +90,8 @@ function Get-AerLoadBalancers {
     # ── Azure Front Door (classic) ───────────────────────────────────────────
     foreach ($r in (& $arg "resources | where type =~ 'microsoft.network/frontdoors' | project id, name, subscriptionId, resourceGroup, location, backendPools = properties.backendPools, tags")) {
         $eps = foreach ($pool in @($r.backendPools)) {
-            $servers = foreach ($b in @($pool.properties.backends)) { "$($b.address):$($b.httpsPort)" }
+            if (-not $pool) { continue }
+            $servers = foreach ($b in @($pool.properties.backends | Where-Object { $_ })) { "$($b.address):$($b.httpsPort)" }
             [pscustomobject]@{
                 Name = $pool.name; Group = $pool.name; Protocol = 'HTTP/HTTPS'
                 FrontendPort = '80/443'; BackendPort = ''

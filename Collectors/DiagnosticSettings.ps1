@@ -47,7 +47,7 @@ function Get-AerDiagnosticSettings {
     )
 
     $totalAll = 0
-    try { $totalAll = (@(ArgRows "resources | project id = tolower(id)")).Count } catch {}
+    try { $totalAll = (@(ArgRows "resources | project id = tolower(id)")).Count } catch { Write-Warning "[DiagnosticSettings.total] $($_.Exception.Message)" }
 
     $resources = [System.Collections.Generic.List[object]]::new()
     $evaluated = 0; $enabled = 0
@@ -81,7 +81,7 @@ function Get-AerDiagnosticSettings {
             if (-not $bySub.ContainsKey($subId)) { $bySub[$subId] = @{ Total = 0; Covered = 0 } }
             $bySub[$subId].Total++
 
-            $settingsRaw = @($rr.content.value)
+            $settingsRaw = @($rr.content.value | Where-Object { $_ })
             $isOn = $settingsRaw.Count -gt 0
             $destSet = [ordered]@{}
             $settings = foreach ($s in $settingsRaw) {
@@ -97,11 +97,13 @@ function Get-AerDiagnosticSettings {
 
                 $logsOn = @(); $logsOff = @()
                 foreach ($l in @($p.logs)) {
+                    if (-not $l) { continue }
                     $cat = if ($l.category) { "$($l.category)" } elseif ($l.categoryGroup) { "$($l.categoryGroup)" } else { 'log' }
                     if ($l.enabled) { $logsOn += $cat } else { $logsOff += $cat }
                 }
                 $metOn = @(); $metOff = @()
                 foreach ($m in @($p.metrics)) {
+                    if (-not $m) { continue }
                     $cat = if ($m.category) { "$($m.category)" } else { 'AllMetrics' }
                     if ($m.enabled) { $metOn += $cat } else { $metOff += $cat }
                 }

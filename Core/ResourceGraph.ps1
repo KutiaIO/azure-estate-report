@@ -8,6 +8,7 @@ function Invoke-AerArgQuery {
 
     $allResults = [System.Collections.Generic.List[object]]::new()
     $skip = 0
+    $skipToken = ''
 
     do {
         $params = @{
@@ -16,12 +17,22 @@ function Invoke-AerArgQuery {
             First        = $PageSize
             ErrorAction  = 'Stop'
         }
-        if ($skip -gt 0) { $params['Skip'] = $skip }
+        if ($skipToken)       { $params['SkipToken'] = $skipToken }
+        elseif ($skip -gt 0)  { $params['Skip'] = $skip }
 
-        $page = @(Search-AzGraph @params)
-        $allResults.AddRange($page)
-        $skip += $page.Count
-    } while ($page.Count -eq $PageSize)
+        # Search-AzGraph returns one response object that holds the rows of the page, so @(...).Count
+        # is 1 and not the number of rows. Read the rows out of it before counting them.
+        $response = Search-AzGraph @params
+        $rowsInPage = 0
+        foreach ($row in $response) {
+            if ($null -eq $row) { continue }
+            $allResults.Add($row)
+            $rowsInPage++
+        }
+        $skip += $rowsInPage
+        $token = if ($null -ne $response) { $response.PSObject.Properties['SkipToken'] } else { $null }
+        $skipToken = if ($token) { "$($token.Value)" } else { '' }
+    } while ($rowsInPage -gt 0 -and ($skipToken -or $rowsInPage -eq $PageSize))
 
     return @($allResults)
 }
@@ -49,6 +60,50 @@ function Expand-AerRows {
     return @($expanded)
 }
 
+# Runs the checks of the General and Cost pages. The count is exact and the list of resources stops at 200,
+# or at the Limit of the check. DetailQuery adds one text column, and DetailPattern reads the values from it.
+# A check that fails is reported as failed and not as zero, because zero would read as "all clear".
+function Invoke-AerCheck {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [hashtable[]] $Checks,
+        [Parameter(Mandatory)] [string[]]    $SubscriptionIds,
+        [hashtable] $SubscriptionNames = @{}
+    )
+
+    $results = [System.Collections.Generic.List[object]]::new()
+    $failed  = [System.Collections.Generic.List[string]]::new()
+    $lastError = ''
+    foreach ($check in $Checks) {
+        try {
+            $c = @(Expand-AerRows (Invoke-AerArgQuery -SubscriptionIds $SubscriptionIds -Query "$($check.Base) | summarize Count=count()"))
+            $limit  = $check.Limit ?? 200
+            $detail = if ($check.DetailQuery) { ", detail=$($check.DetailQuery)" } else { '' }
+            $count = if ($c.Count -and $null -ne $c[0].Count) { [int]$c[0].Count } else { 0 }
+            $resources = @(Expand-AerRows (Invoke-AerArgQuery -SubscriptionIds $SubscriptionIds -Query "$($check.Base) | project id, name, type=tolower(type), resourceGroup, subscriptionId$detail | limit $limit") |
+                Where-Object { $_ } | ForEach-Object {
+                    $sub = "$($_.subscriptionId)"
+                    $row = [pscustomobject]@{
+                        Name = "$($_.name)"; Type = ("$($_.type)" -replace '^microsoft\.', ''); ResourceGroup = "$($_.resourceGroup)"
+                        SubscriptionName = $(if ($sub) { $SubscriptionNames[$sub.ToLowerInvariant()] ?? $sub } else { '' }); Id = "$($_.id)"
+                    }
+                    if ($detail) {
+                        $values = @([regex]::Matches("$($_.detail)", $check.DetailPattern) | ForEach-Object { $_.Groups[1].Value })
+                        $row | Add-Member -NotePropertyName $check.DetailProperty -NotePropertyValue $values
+                    }
+                    $row
+                })
+            $results.Add([pscustomobject]@{ Check = $check; Count = $count; Resources = $resources })
+        } catch {
+            $lastError = $_.Exception.Message
+            $failed.Add($check.Title)
+            Write-Warning "[Aer.check:$($check.Title)] $lastError"
+        }
+    }
+    if ($Checks.Count -and $results.Count -eq 0) { throw "All checks failed. Last error: $lastError" }
+    return [pscustomobject]@{ Results = @($results); Failed = @($failed) }
+}
+
 # ARM batch REST runner — chunks requests (≤20 per call) and returns a
 # name → response map. Each request is [ordered]@{ httpMethod; name; url }.
 function Invoke-AerArmBatch {
@@ -60,7 +115,8 @@ function Invoke-AerArmBatch {
         $payload = @{ requests = @($chunk) } | ConvertTo-Json -Depth 5
         try {
             $resp = Invoke-AzRestMethod -Method POST -Path "/batch?api-version=2020-06-01" -Payload $payload
-            foreach ($rr in @(($resp.Content | ConvertFrom-Json).responses)) { $out[[string]$rr.name] = $rr }
+            if ($resp.PSObject.Properties['StatusCode'] -and $resp.StatusCode -ge 300) { throw "Azure answered with status $($resp.StatusCode)." }
+            foreach ($rr in @(($resp.Content | ConvertFrom-Json).responses)) { if ($rr) { $out[[string]$rr.name] = $rr } }
         } catch { Write-Warning "[Aer.armBatch] $($_.Exception.Message)" }
     }
     return $out

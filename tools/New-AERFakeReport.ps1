@@ -6,17 +6,11 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-. (Join-Path $repoRoot 'Core\SampleData.ps1')
-. (Join-Path $repoRoot 'Core\Compare.ps1')
-. (Join-Path $repoRoot 'Renderer\Export.ps1')
-. (Join-Path $repoRoot 'Renderer\Assets\Style.ps1')
-. (Join-Path $repoRoot 'Renderer\Assets\Icons.ps1')
-. (Join-Path $repoRoot 'Renderer\Assets\Script.ps1')
-. (Join-Path $repoRoot 'Renderer\Dashboard.ps1')
+Get-ChildItem "$repoRoot/Core/*.ps1", "$repoRoot/Renderer/*.ps1", "$repoRoot/Renderer/Assets/*.ps1" | ForEach-Object { . $_.FullName }
 
 $version = (Import-PowerShellDataFile (Join-Path $repoRoot 'AER.psd1')).ModuleVersion
 $reportData = New-AerSampleReportData -ModuleVersion $version
-$reportData = Complete-AerReportData -ReportData $reportData -PreviousData (New-AerSamplePreviousData $reportData)
+$reportData = Complete-AerReportData -ReportData $reportData -PreviousData (New-AerSamplePreviousData $reportData) -TagRules (Get-AerSampleTagRules)
 $index = New-AerReportSite -ReportData $reportData -OutputPath $OutputPath
 
 [pscustomobject]@{

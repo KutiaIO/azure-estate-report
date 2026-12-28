@@ -23,4 +23,22 @@ Describe 'Get-AerCostWaste' {
         $result = Get-AerCostWaste -SubscriptionIds @('sub-1')
         $result.TotalWastedResources | Should -Be 0
     }
+
+    It 'does not count a check that failed as zero' {
+        Mock Invoke-AerArgQuery { if ($Query -match 'serverfarms') { throw 'Forbidden' }; [pscustomobject]@{ Count = 1 } }
+        $result = Get-AerCostWaste -SubscriptionIds @('sub-1') -WarningAction SilentlyContinue
+        $result.FailedChecks | Should -Be @('Empty App Service Plans')
+        $result.Items.Title  | Should -Not -Contain 'Empty App Service Plans'
+    }
+
+    It 'fails when no check worked' {
+        Mock Invoke-AerArgQuery { throw 'Forbidden' }
+        { Get-AerCostWaste -SubscriptionIds @('sub-1') -WarningAction SilentlyContinue } | Should -Throw '*Forbidden*'
+    }
+
+    It 'does not report the public IP of a NAT gateway' {
+        Mock Invoke-AerArgQuery { [pscustomobject]@{ Count = 0 } }
+        $null = Get-AerCostWaste -SubscriptionIds @('sub-1')
+        Should -Not -Invoke Invoke-AerArgQuery -ParameterFilter { $Query -match 'publicipaddresses' -and $Query -notmatch 'natGateway' }
+    }
 }

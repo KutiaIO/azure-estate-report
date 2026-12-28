@@ -1,11 +1,7 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0.0' }
 
 BeforeAll {
-    . "$PSScriptRoot/../Renderer/Export.ps1"
-    . "$PSScriptRoot/../Renderer/Assets/Style.ps1"
-    . "$PSScriptRoot/../Renderer/Assets/Icons.ps1"
-    . "$PSScriptRoot/../Renderer/Assets/Script.ps1"
-    . "$PSScriptRoot/../Renderer/Dashboard.ps1"
+    Get-ChildItem "$PSScriptRoot/../Core/*.ps1", "$PSScriptRoot/../Renderer/*.ps1", "$PSScriptRoot/../Renderer/Assets/*.ps1" | ForEach-Object { . $_.FullName }
 
     $script:mockData = [pscustomobject]@{
         metadata  = [pscustomobject]@{
@@ -114,5 +110,35 @@ Describe 'New-AerReportSite' {
         } finally {
             $zip.Dispose()
         }
+    }
+
+    It 'encodes the names that come from Azure' {
+        $meta = [pscustomobject]@{
+            GeneratedAt = '2026'; ModuleVersion = '1'; TenantDomain = '<script>alert(1)</script>'; Account = '"><img src=x>'
+            ExportFiles = $null
+        }
+        $html = Get-AerPageDocument -Page 'overview' -Meta $meta
+        $html | Should -Not -Match '<script>alert'
+        $html | Should -Not -Match '<img src=x'
+        $html | Should -Match '&lt;script&gt;alert'
+    }
+}
+
+Describe 'Exports' {
+    It 'removes the characters that Excel refuses, and limits the length of a cell' {
+        ConvertTo-AerXmlText "a$([char]1)b$([char]0x1F)c<d>" | Should -Be 'abc&lt;d&gt;'
+        (ConvertTo-AerXmlText ('x' * 40000)).Length | Should -Be 32767
+    }
+
+    It 'does not show a zero for a section that was not collected' {
+        $data = [pscustomobject]@{
+            inventory        = [pscustomobject]@{ Subscriptions = 0 }
+            security         = $null
+            collectionErrors = @([pscustomobject]@{ Collector = 'security'; Message = 'Forbidden' })
+        }
+        $metrics = Get-AerExecutiveMetrics $data
+        ($metrics | Where-Object Metric -eq 'General findings').Value | Should -Be 'n/a'
+        ($metrics | Where-Object Metric -eq 'Subscriptions').Value | Should -Be 0
+        (Get-AerExecutiveSignals $data | Where-Object Area -eq 'Security').Status | Should -Be 'Unknown'
     }
 }

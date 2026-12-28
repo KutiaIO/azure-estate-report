@@ -21,7 +21,8 @@ function Invoke-AerReport {
 
     Requirements: PowerShell 7.1+, the Az.Accounts and Az.ResourceGraph modules, and an
     authenticated Azure session (Connect-AzAccount). Minimum RBAC is Reader on the target
-    scope; add Monitoring Reader for richer observability data.
+    scope; add Monitoring Reader for richer observability data and Cost Management Reader for
+    the cost of each subscription.
 
 .PARAMETER OutputPath
     Folder where the HTML report is written (created if it does not exist). Defaults to
@@ -42,6 +43,20 @@ function Invoke-AerReport {
 .PARAMETER CompareWith
     Folder of a report generated earlier. The Changes page then shows what was added, removed
     or changed since that report.
+
+.PARAMETER TagRules
+    Path of a JSON file with the tags that every resource must have. The Tags page then shows
+    which resources do not follow the rules. Each rule has the name of the tag and, if you want,
+    the allowed values or a pattern (regular expression):
+    { "required": [ { "name": "owner" }, { "name": "environment", "allowed": ["prod", "dev"] } ] }
+
+.PARAMETER Currency
+    Billing (the default) shows the cost in the currency of your agreement. USD shows it in US
+    dollars. When the subscriptions are billed in different currencies, the report uses US dollars.
+
+.PARAMETER Language
+    Language of the pages, the workbook and the PDF: en (the default) or pt-BR. The text that
+    Azure writes, such as the Advisor recommendations, stays in English.
 
 .PARAMETER Anonymize
     Replace the names of subscriptions, resource groups, resources, people and tags, the IDs and
@@ -91,6 +106,11 @@ function Invoke-AerReport {
     Shows in the Changes page what is different since the report of May.
 
 .EXAMPLE
+    Invoke-AerReport -TagRules .\tag-rules.json -Language pt-BR
+
+    Checks the tags against your rules and writes the report in Brazilian Portuguese.
+
+.EXAMPLE
     Invoke-AerReport -OutputPath .\report-to-share -Anonymize
 
     Writes a report without real names, IDs or addresses.
@@ -125,6 +145,11 @@ function Invoke-AerReport {
         [ValidateRange(1, 10)]
         [int]      $MaxParallelCollectors = 4,
         [string]   $CompareWith,
+        [string]   $TagRules,
+        [ValidateSet('Billing', 'USD')]
+        [string]   $Currency = 'Billing',
+        [ValidateSet('en', 'pt-BR')]
+        [string]   $Language = 'en',
         [switch]   $Anonymize,
         [switch]   $SampleData,
         [switch]   $OpenReport,
@@ -300,15 +325,18 @@ function Invoke-AerReport {
     Write-Host "v$version" -ForegroundColor DarkGray
     Write-Host '  ──────────────────────────────────────────────' -ForegroundColor DarkGray
 
-    # Read the earlier report first, so that a wrong path fails before the collection.
+    # Read the files first, so that a wrong path fails before the collection.
     $previousData = if ($CompareWith) { Import-AerReportData -Path $CompareWith } else { $null }
+    $rules        = if ($TagRules) { Import-AerTagRules -Path $TagRules } else { $null }
 
     if ($SampleData) {
         Write-AerMsg '▶' Cyan 'Generating sample dataset…' 'Azure connection skipped'
         $reportData = New-AerSampleReportData -ModuleVersion $version -GeneratedAt $startedAt
         Write-AerMsg '✓' Green 'Sample dataset ready' "$($reportData.inventory.TotalResources) resources"
+        $reportData.metadata | Add-Member -NotePropertyName Language -NotePropertyValue $Language -Force
+        if (-not $rules) { $rules = Get-AerSampleTagRules }
         if (-not $previousData) { $previousData = New-AerSamplePreviousData $reportData }
-        $reportData = Complete-AerReportData -ReportData $reportData -PreviousData $previousData -Anonymize:$Anonymize
+        $reportData = Complete-AerReportData -ReportData $reportData -PreviousData $previousData -TagRules $rules -Anonymize:$Anonymize
 
         Write-AerMsg '▶' Cyan 'Rendering HTML report…'
         $indexPath = New-AerReportSite -ReportData $reportData -OutputPath $OutputPath
@@ -358,6 +386,11 @@ function Invoke-AerReport {
                 Resources              = $reportData.inventory.TotalResources ?? 0
                 SecurityGaps           = $reportData.security.TotalGaps ?? 0
                 WastedResources        = $reportData.cost.TotalWastedResources ?? 0
+                MonthlyCost            = $reportData.spend.Total
+                MonthlySavings         = $reportData.cost.MonthlySavings
+                Currency               = $reportData.spend.Currency
+                Score                  = $reportData.score.Overall
+                TagCompliance          = $reportData.tagCompliance.Percent
                 AdvisorRecommendations = $reportData.advisor.TotalRecommendations ?? 0
                 VirtualMachines        = $reportData.virtualMachines.TotalVMs ?? 0
                 VmScaleSets            = $reportData.virtualMachineScaleSets.TotalVMSS ?? 0
@@ -392,7 +425,7 @@ function Invoke-AerReport {
     # Pass the parent's module search paths so workers can find Az.ResourceGraph
     $psModPath = $env:PSModulePath
 
-    $collectors = @('inventory', 'security', 'cost', 'advisor', 'structure', 'vm', 'vmss', 'database', 'relational', 'dataservices', 'application', 'appservices', 'network', 'vnets', 'loadbalancers', 'observability', 'diagnosticsettings', 'datacollection', 'obsinventory', 'policy', 'defender')
+    $collectors = @('inventory', 'security', 'cost', 'advisor', 'structure', 'vm', 'vmss', 'database', 'relational', 'dataservices', 'application', 'appservices', 'network', 'vnets', 'loadbalancers', 'observability', 'diagnosticsettings', 'datacollection', 'obsinventory', 'policy', 'defender', 'spend')
 
     # ── Phase 2 — Parallel data collection ───────────────────────────────────
     Write-AerMsg '▶' Cyan 'Collecting estate data…' "$($collectors.Count) collectors · parallelism $MaxParallelCollectors"
@@ -403,6 +436,7 @@ function Invoke-AerReport {
         $errBag     = $using:collectionErrors
         $dir        = $using:modDir
         $modulePath = $using:psModPath
+        $currency   = $using:Currency
 
         # Restore parent module paths and import Az.ResourceGraph so that
         # Search-AzGraph and Invoke-AzRestMethod are available with the saved Az context.
@@ -432,6 +466,7 @@ function Invoke-AerReport {
             'obsinventory' { 'Collectors\ObsInventory.ps1' }
             'policy'      { 'Collectors\Policy.ps1' }
             'defender'    { 'Collectors\Defender.ps1' }
+            'spend'       { 'Collectors\Spend.ps1' }
         }
         . (Join-Path $dir $collectorFile)
 
@@ -458,6 +493,7 @@ function Invoke-AerReport {
                 'obsinventory' { Get-AerObsInventory       -SubscriptionIds $subIds -SubscriptionMap $subMap }
                 'policy'      { Get-AerPolicy            -SubscriptionIds $subIds -SubscriptionMap $subMap }
                 'defender'    { Get-AerDefender          -SubscriptionIds $subIds -SubscriptionMap $subMap }
+                'spend'       { Get-AerSpend             -SubscriptionIds $subIds -SubscriptionMap $subMap -Currency $currency }
             }
             [pscustomobject]@{ Name = $name; Data = $data; Error = $null }
         }
@@ -493,6 +529,7 @@ function Invoke-AerReport {
             DurationMs    = $durationMs
             ModuleVersion = $version
             PortalUrl     = $ctx.PortalUrl
+            Language      = $Language
         }
         inventory        = $resultMap['inventory']
         security         = $resultMap['security']
@@ -515,10 +552,11 @@ function Invoke-AerReport {
         obsInventory     = $resultMap['obsinventory']
         policy           = $resultMap['policy']
         defender         = $resultMap['defender']
+        spend            = $resultMap['spend']
         collectionErrors = @($collectionErrors)
     }
 
-    $reportData = Complete-AerReportData -ReportData $reportData -PreviousData $previousData -Anonymize:$Anonymize
+    $reportData = Complete-AerReportData -ReportData $reportData -PreviousData $previousData -TagRules $rules -Anonymize:$Anonymize
 
     # ── Phase 3 — Render the HTML site ───────────────────────────────────────
     Write-AerMsg '▶' Cyan 'Rendering HTML report…'
@@ -569,6 +607,11 @@ function Invoke-AerReport {
             Resources              = $resultMap['inventory']?.TotalResources ?? 0
             SecurityGaps           = $resultMap['security']?.TotalGaps ?? 0
             WastedResources        = $resultMap['cost']?.TotalWastedResources ?? 0
+            MonthlyCost            = $reportData.spend.Total
+            MonthlySavings         = $reportData.cost.MonthlySavings
+            Currency               = $reportData.spend.Currency
+            Score                  = $reportData.score.Overall
+            TagCompliance          = $reportData.tagCompliance.Percent
             AdvisorRecommendations = $resultMap['advisor']?.TotalRecommendations ?? 0
             VirtualMachines        = $resultMap['vm']?.TotalVMs ?? 0
             VmScaleSets            = $resultMap['vmss']?.TotalVMSS ?? 0

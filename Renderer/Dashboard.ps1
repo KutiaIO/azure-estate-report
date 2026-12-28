@@ -1,13 +1,15 @@
 $script:AerSvgLogo = @'
-<svg width="32" height="32" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><linearGradient id="aer-g" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#4210c7"/><stop offset=".48" stop-color="#0957f5"/><stop offset="1" stop-color="#008cf5"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#aer-g)"/><g fill="#fff"><rect x="7" y="7" width="8" height="8" rx="2"/><rect x="17" y="7" width="8" height="8" rx="2"/><rect x="7" y="17" width="8" height="8" rx="2"/></g><path d="M18 21.2l2.2 2.3 4.3-5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg width="32" height="32" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="aer-tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#18234d"/><stop offset="1" stop-color="#070c20"/></linearGradient><linearGradient id="aer-bars" gradientUnits="userSpaceOnUse" x1="12" y1="54" x2="52" y2="9"><stop offset="0" stop-color="#6a3df5"/><stop offset=".5" stop-color="#2f7bff"/><stop offset="1" stop-color="#5fd0ff"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#aer-tile)"/><rect x=".75" y=".75" width="62.5" height="62.5" rx="15.25" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1.5"/><g fill="url(#aer-bars)"><path d="M11 40l11.5-7v20H14a3 3 0 0 1-3-3z"/><path d="M26.25 28.5l11.5-7V53h-11.5z"/><path d="M41.5 17L53 10v40a3 3 0 0 1-3 3h-8.5z"/></g></svg>
 '@
 
 # Page registry: key → file name + topbar title
 $script:AerPages = [ordered]@{
     overview       = @{ File = 'index.html';           Title = 'Overview' }
+    score          = @{ File = 'score.html';           Title = 'Well-Architected Score' }
     inventory      = @{ File = 'inventory.html';       Title = 'Resource Inventory' }
     cloudstructure = @{ File = 'cloud-structure.html'; Title = 'Cloud Structure' }
     advisor        = @{ File = 'advisor.html';         Title = 'Azure Advisor' }
+    spend          = @{ File = 'spend.html';           Title = 'Cost by Subscription' }
     changes        = @{ File = 'changes.html';         Title = 'Changes' }
     virtualmachines= @{ File = 'virtual-machines.html'; Title = 'Virtual Machines' }
     vmscalesets    = @{ File = 'vmss.html';            Title = 'Virtual Machine Scale Sets' }
@@ -33,6 +35,7 @@ $script:AerPages = [ordered]@{
     policy         = @{ File = 'policy.html';            Title = 'Policy' }
     policyexemptions = @{ File = 'policy-exemptions.html'; Title = 'Policy Exemptions' }
     policyremediation = @{ File = 'policy-remediation.html'; Title = 'Policy Remediation' }
+    tags           = @{ File = 'tags.html';              Title = 'Tag Compliance' }
     securityoverview = @{ File = 'security-overview.html'; Title = 'Security' }
     securityrecommendations = @{ File = 'security-recommendations.html'; Title = 'Security Recommendations' }
     security       = @{ File = 'security.html';        Title = 'General Findings' }
@@ -40,43 +43,41 @@ $script:AerPages = [ordered]@{
     obsfindings    = @{ File = 'observability-findings.html'; Title = 'Observability Recommendations' }
 }
 
+# Translates the text and the labels of a template. Only a text that is equal to an entry of the dictionary changes.
+function ConvertTo-AerLocalHtml {
+    param([string] $Html)
+    if (-not $script:AerStrings.Count) { return $Html }
+    $text = [regex]::Replace($Html, '>(\s*)([^<>]*[A-Za-z][^<>]*?)(\s*)<', { param($m) '>' + $m.Groups[1].Value + (Get-AerText $m.Groups[2].Value) + $m.Groups[3].Value + '<' })
+    return [regex]::Replace($text, '(\s(?:title|placeholder|aria-label)=")([^"]*)(")', { param($m) $m.Groups[1].Value + (Get-AerText $m.Groups[2].Value) + $m.Groups[3].Value })
+}
+
+function ConvertTo-AerHtmlText { param($Value) [System.Net.WebUtility]::HtmlEncode("$Value") }
+
 function Get-AerSidebarHtml {
-    param([string] $Active, $Meta)
+    param([string] $Active)
 
     $pages = $script:AerPages
     function navItem($key, $label, $badge) {
-        $active = if ($key -eq $Active) { ' active' } else { '' }
+        $isActive = $key -eq $Active
+        $class    = if ($isActive) { ' active' } else { '' }
+        $current  = if ($isActive) { ' aria-current="page"' } else { '' }
         $badgeHtml = if ($badge) { "<span class=`"nav-badge $badge`">0</span>" } else { '' }
-        "      <a class=`"nav-item$active`" data-page=`"$key`" href=`"$($pages[$key].File)`" title=`"$label`">`n" +
-        "        <span class=`"nav-icon`">$(Get-AerIcon $key 18)</span><span class=`"nav-label`">$label</span>$badgeHtml`n      </a>"
+        "      <a class=`"nav-item$class`"$current data-page=`"$key`" href=`"$($pages[$key].File)`" title=`"$label`">`n" +
+        "        <span class=`"nav-icon`">$(Get-AerIcon $key 16)</span><span class=`"nav-label`">$label</span>$badgeHtml`n      </a>"
     }
 
     @"
-<aside class="sidebar">
-  <div class="sidebar-brand">
-    $($script:AerSvgLogo)
-    <div class="sidebar-brand-text">
-      <div class="brand-name">Azure Estate Report</div>
-      <div class="brand-sub">AER · Read-only</div>
-    </div>
-  </div>
-
-  <div class="sidebar-search">
-    <div class="sidebar-search-box">
-      <span class="sidebar-search-icon">$(Get-AerIcon search 14)</span>
-      <input type="text" id="menu-search" placeholder="Search menu..." autocomplete="off"/>
-    </div>
-    <button class="sidebar-toggle" id="sidebar-toggle" type="button" title="Collapse sidebar" aria-label="Toggle sidebar">$(Get-AerIcon menu 16)</button>
-  </div>
-
-  <nav class="sidebar-nav" id="sidebar-nav">
+<aside class="sidebar" id="sidebar">
+  <nav class="sidebar-nav" id="sidebar-nav" aria-label="Pages">
     <div class="nav-group" data-group="assessment">
       <button class="nav-section" type="button"><span class="nav-section-label">Assessment</span><span class="nav-section-chevron">&#9662;</span></button>
       <div class="nav-group-items">
 $(navItem 'overview'  'Overview' $null)
+$(navItem 'score' 'Well-Architected Score' $null)
 $(navItem 'inventory' 'Inventory' $null)
 $(navItem 'cloudstructure' 'Cloud Structure' $null)
 $(navItem 'advisor'  'Advisor' $null)
+$(navItem 'spend' 'Cost' $null)
 $(navItem 'changes' 'Changes' $null)
       </div>
     </div>
@@ -132,6 +133,7 @@ $(navItem 'obsinventory' 'Inventory' $null)
 $(navItem 'policy' 'Overview' $null)
 $(navItem 'policyexemptions' 'Exemptions' $null)
 $(navItem 'policyremediation' 'Remediation' $null)
+$(navItem 'tags' 'Tags' $null)
       </div>
     </div>
     <div class="nav-group" data-group="securitysection">
@@ -149,14 +151,8 @@ $(navItem 'cost'     'Cost' 'warn')
 $(navItem 'obsfindings' 'Observability' 'warn')
       </div>
     </div>
-    <div class="nav-empty" id="nav-empty" style="display:none">No menu items match.</div>
   </nav>
 
-  <div class="sidebar-footer">
-    <div class="sidebar-tenant-label">Tenant</div>
-    <div class="sidebar-tenant-val">$($Meta.TenantDomain)</div>
-    <div class="sidebar-version">AER v$($Meta.ModuleVersion) · $(([math]::Round($Meta.DurationMs / 1000, 1)))s</div>
-  </div>
 </aside>
 "@
 }
@@ -166,10 +162,10 @@ function Get-AerServicePageHtml {
     @"
       <div class="page-header" id="$Prefix-header"></div>
 
-      <div class="section-title">Summary</div>
+      <h2 class="section-title">Summary</h2>
       <div class="stat-tiles" id="$Prefix-tiles"></div>
 
-      <div class="section-title">Resources</div>
+      <h2 class="section-title">Resources</h2>
       <div class="card">
         <div class="table-toolbar">
           <div class="table-search">
@@ -195,10 +191,10 @@ function Get-AerOverviewPageHtml {
     @"
       <div class="page-header" id="$Prefix-header"></div>
 
-      <div class="section-title">Summary</div>
+      <h2 class="section-title">Summary</h2>
       <div class="stat-tiles" id="$Prefix-tiles"></div>
 
-      <div class="section-title">Distribution</div>
+      <h2 class="section-title">Distribution</h2>
       <div class="charts-row">
         <div class="card"><h3>By Category</h3><div id="$Prefix-chart-category"></div></div>
         <div class="card"><h3>Top Resource Types</h3><div id="$Prefix-chart-type"></div></div>
@@ -213,20 +209,18 @@ function Get-AerPageContent {
     switch ($Page) {
         'overview' {
 @'
-      <div id="err-banner"></div>
-
-      <div class="section-title">Executive Summary</div>
+      <h2 class="section-title">Executive Summary</h2>
       <div class="kpi-grid" id="kpi-grid"></div>
 
-      <div class="section-title">Resource Inventory</div>
+      <h2 class="section-title">Resource Inventory</h2>
       <div class="charts-row">
         <div class="card"><h3>Resources by Subscription</h3><div id="chart-by-sub"></div></div>
         <div class="card"><h3>Top Resource Types</h3><div id="chart-by-type"></div></div>
         <div class="card"><h3>Distribution by Region</h3><div id="chart-by-region"></div></div>
       </div>
 
-      <div class="section-title">Azure Advisor</div>
-      <div class="card" style="margin-bottom:26px">
+      <h2 class="section-title">Azure Advisor</h2>
+      <div class="card">
         <div class="advisor-header">
           <h3>Recommendations by Category</h3>
           <span class="high-impact-badge" id="advisor-high-badge"></span>
@@ -234,7 +228,7 @@ function Get-AerPageContent {
         <div class="advisor-cards" id="advisor-grid"></div>
       </div>
 
-      <div class="section-title">Findings</div>
+      <h2 class="section-title">Findings</h2>
       <div class="bottom-row">
         <div class="card">
           <h3>Top Security Gaps</h3>
@@ -244,6 +238,85 @@ function Get-AerPageContent {
           <h3>Cost Waste Opportunities</h3>
           <div id="cost-list-ov"></div>
         </div>
+      </div>
+'@
+        }
+        'score' {
+@'
+      <div class="page-header" id="score-header"></div>
+
+      <h2 class="section-title">Pillars</h2>
+      <div class="pillar-grid" id="score-pillars"></div>
+
+      <h2 class="section-title">Evolution</h2>
+      <div class="card"><h3>Overall score in each report</h3><div id="score-history"></div></div>
+
+      <h2 class="section-title">How the score is made</h2>
+      <div class="card">
+        <p class="card-text">Each pillar is the average of its signals, from 0 to 100, and the overall score is the average of the pillars. A signal that could not be read is left out.</p>
+        <div class="table-scroll"><table class="aer-table simple"><thead><tr><th>Pillar</th><th>Signal</th><th>Measured</th><th>Score</th></tr></thead><tbody id="score-signals"></tbody></table></div>
+      </div>
+'@
+        }
+        'spend' {
+@'
+      <div class="page-header" id="spend-header"></div>
+
+      <h2 class="section-title">Summary</h2>
+      <div class="stat-tiles" id="spend-tiles"></div>
+
+      <h2 class="section-title">Distribution</h2>
+      <div class="charts-row">
+        <div class="card"><h3>By Subscription</h3><div id="spend-chart-sub"></div></div>
+        <div class="card"><h3>By Service</h3><div id="spend-chart-service"></div></div>
+      </div>
+
+      <h2 class="section-title">Subscriptions</h2>
+      <div class="card">
+        <div class="table-scroll"><table class="aer-table simple"><thead><tr><th>Subscription</th><th>Cost in 30 days</th><th>Share</th></tr></thead><tbody id="spendsub-tbody"></tbody></table></div>
+        <div class="pager" id="spendsub-pager"></div>
+      </div>
+
+      <h2 class="section-title">Most Expensive Resources</h2>
+      <div class="card">
+        <div class="table-toolbar">
+          <div class="table-search"><span class="table-search-icon"><svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span><input type="text" id="spend-global-search" placeholder="Search resources..."/></div>
+          <div class="table-active-filters" id="spend-active-filters"></div>
+        </div>
+        <div class="table-scroll"><table class="aer-table" id="spend-table"><colgroup id="spend-colgroup"></colgroup><thead id="spend-thead"></thead><tbody id="spend-tbody"></tbody></table></div>
+        <div class="pager" id="spend-pager"></div>
+      </div>
+'@
+        }
+        'tags' {
+@'
+      <div class="page-header" id="tags-header"></div>
+
+      <h2 class="section-title">Summary</h2>
+      <div class="stat-tiles" id="tags-tiles"></div>
+      <div id="tags-help"></div>
+
+      <h2 class="section-title">Coverage</h2>
+      <div class="charts-row">
+        <div class="card"><h3>By Subscription</h3><div id="tags-chart-sub"></div></div>
+        <div class="card"><h3>Most Used Tags</h3><div id="tags-chart-top"></div></div>
+      </div>
+
+      <div id="tags-body">
+      <h2 class="section-title">Rules</h2>
+      <div class="card">
+        <div class="table-scroll"><table class="aer-table simple"><thead><tr><th>Tag</th><th>Accepted values</th><th>Correct</th><th>Missing</th><th>Not accepted</th><th>Compliance</th></tr></thead><tbody id="tags-rules"></tbody></table></div>
+      </div>
+
+      <h2 class="section-title">Resources that do not follow the rules</h2>
+      <div class="card">
+        <div class="table-toolbar">
+          <div class="table-search"><span class="table-search-icon"><svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span><input type="text" id="tags-global-search" placeholder="Search resources..."/></div>
+          <div class="table-active-filters" id="tags-active-filters"></div>
+        </div>
+        <div class="table-scroll"><table class="aer-table" id="tags-table"><colgroup id="tags-colgroup"></colgroup><thead id="tags-thead"></thead><tbody id="tags-tbody"></tbody></table></div>
+        <div class="pager" id="tags-pager"></div>
+      </div>
       </div>
 '@
         }
@@ -295,7 +368,7 @@ function Get-AerPageContent {
         </div>
       </div>
 
-      <div class="section-title">Hierarchy Diagram</div>
+      <h2 class="section-title">Hierarchy Diagram</h2>
       <div class="card">
         <div class="tree-toolbar">
           <div class="tree-legend">
@@ -319,7 +392,7 @@ function Get-AerPageContent {
         'security' {
 @'
       <div class="page-header" id="sec-header"></div>
-      <div class="section-title">General Findings</div>
+      <h2 class="section-title">General Findings</h2>
       <div class="card">
         <div class="table-toolbar">
           <div class="table-search"><span class="table-search-icon"><svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span><input type="text" id="secf-global-search" placeholder="Search findings..."/></div>
@@ -336,14 +409,14 @@ function Get-AerPageContent {
       <div id="chg-empty"></div>
       <div id="chg-body">
         <div id="chg-scope"></div>
-        <div class="section-title">Totals</div>
+        <h2 class="section-title">Totals</h2>
         <div class="stat-tiles" id="chg-tiles"></div>
-        <div class="section-title">Findings</div>
+        <h2 class="section-title">Findings</h2>
         <div class="card">
           <div class="table-scroll"><table class="aer-table simple"><thead><tr><th>Finding</th><th>Area</th><th>Before</th><th>Now</th><th>Change</th></tr></thead><tbody id="chgf-tbody"></tbody></table></div>
           <div class="pager" id="chgf-pager"></div>
         </div>
-        <div class="section-title" style="margin-top:26px">Resources</div>
+        <h2 class="section-title">Resources</h2>
         <div class="card">
           <div class="table-toolbar">
             <div class="table-search"><span class="table-search-icon"><svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span><input type="text" id="chg-global-search" placeholder="Search changes..."/></div>
@@ -358,7 +431,7 @@ function Get-AerPageContent {
         'cost' {
 @'
       <div class="page-header" id="cost-header"></div>
-      <div class="section-title">Cost Findings</div>
+      <h2 class="section-title">Cost Findings</h2>
       <div class="card">
         <div class="table-toolbar">
           <div class="table-search"><span class="table-search-icon"><svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span><input type="text" id="costf-global-search" placeholder="Search findings..."/></div>
@@ -372,7 +445,7 @@ function Get-AerPageContent {
         'obsfindings' {
 @'
       <div class="page-header" id="obsf-header"></div>
-      <div class="section-title">Observability Recommendations</div>
+      <h2 class="section-title">Observability Recommendations</h2>
       <div class="card">
         <div class="table-toolbar">
           <div class="table-search"><span class="table-search-icon"><svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span><input type="text" id="obsf-global-search" placeholder="Search recommendations..."/></div>
@@ -416,10 +489,10 @@ function Get-AerPageContent {
 @'
       <div class="page-header" id="vm-header"></div>
 
-      <div class="section-title">Compute Summary</div>
+      <h2 class="section-title">Compute Summary</h2>
       <div class="stat-tiles" id="vm-tiles"></div>
 
-      <div class="section-title">Virtual Machines</div>
+      <h2 class="section-title">Virtual Machines</h2>
       <div class="card">
         <div class="table-toolbar">
           <div class="table-search">
@@ -443,10 +516,10 @@ function Get-AerPageContent {
 @'
       <div class="page-header" id="vmss-header"></div>
 
-      <div class="section-title">Compute Summary</div>
+      <h2 class="section-title">Compute Summary</h2>
       <div class="stat-tiles" id="vmss-tiles"></div>
 
-      <div class="section-title">Virtual Machine Scale Sets</div>
+      <h2 class="section-title">Virtual Machine Scale Sets</h2>
       <div class="card">
         <div class="table-toolbar">
           <div class="table-search">
@@ -470,17 +543,17 @@ function Get-AerPageContent {
 @'
       <div class="page-header" id="db-header"></div>
 
-      <div class="section-title">Database Estate</div>
+      <h2 class="section-title">Database Estate</h2>
       <div class="stat-tiles" id="db-tiles"></div>
 
-      <div class="section-title">Distribution</div>
+      <h2 class="section-title">Distribution</h2>
       <div class="charts-row">
         <div class="card"><h3>Services by Category</h3><div id="db-chart-category"></div></div>
         <div class="card"><h3>Top Service Types</h3><div id="db-chart-type"></div></div>
         <div class="card"><h3>Services by Region</h3><div id="db-chart-region"></div></div>
       </div>
 
-      <div class="section-title">Families</div>
+      <h2 class="section-title">Families</h2>
       <div class="bottom-row">
         <div class="card"><h3>Cosmos DB by API</h3><div id="db-chart-cosmos"></div></div>
         <div class="card"><h3>Azure Cache for Redis by Tier</h3><div id="db-chart-redis"></div></div>
@@ -491,10 +564,10 @@ function Get-AerPageContent {
 @'
       <div class="page-header" id="rel-header"></div>
 
-      <div class="section-title">Relational Services</div>
+      <h2 class="section-title">Relational Services</h2>
       <div class="stat-tiles" id="rel-tiles"></div>
 
-      <div class="section-title">Resources</div>
+      <h2 class="section-title">Resources</h2>
       <div class="card">
         <div class="table-toolbar">
           <div class="table-search">
@@ -522,17 +595,17 @@ function Get-AerPageContent {
 @'
       <div class="page-header" id="app-header"></div>
 
-      <div class="section-title">Application Estate</div>
+      <h2 class="section-title">Application Estate</h2>
       <div class="stat-tiles" id="app-tiles"></div>
 
-      <div class="section-title">Distribution</div>
+      <h2 class="section-title">Distribution</h2>
       <div class="charts-row">
         <div class="card"><h3>Services by Category</h3><div id="app-chart-category"></div></div>
         <div class="card"><h3>Top Service Types</h3><div id="app-chart-type"></div></div>
         <div class="card"><h3>Services by Region</h3><div id="app-chart-region"></div></div>
       </div>
 
-      <div class="section-title">Families</div>
+      <h2 class="section-title">Families</h2>
       <div class="bottom-row">
         <div class="card"><h3>AKS by Kubernetes Version</h3><div id="app-chart-aks"></div></div>
         <div class="card"><h3>App Service Plans by Tier</h3><div id="app-chart-plans"></div></div>
@@ -548,10 +621,10 @@ function Get-AerPageContent {
 @'
       <div class="page-header" id="network-header"></div>
 
-      <div class="section-title">Resource Counts</div>
+      <h2 class="section-title">Resource Counts</h2>
       <div class="stat-tiles" id="network-tiles"></div>
 
-      <div class="section-title">Insights</div>
+      <h2 class="section-title">Insights</h2>
       <div class="charts-row">
         <div class="card"><h3>IP Address Utilization</h3><div id="network-chart-ip"></div></div>
         <div class="card"><h3>DNS Zones &#8212; Public vs Private</h3><div id="network-chart-dns"></div></div>
@@ -563,7 +636,7 @@ function Get-AerPageContent {
 @'
       <div class="page-header" id="vnet-header"></div>
 
-      <div class="section-title">Virtual Networks</div>
+      <h2 class="section-title">Virtual Networks</h2>
       <div class="card">
         <div class="table-toolbar">
           <div class="table-search">
@@ -582,7 +655,7 @@ function Get-AerPageContent {
         <div class="pager" id="vnet-pager"></div>
       </div>
 
-      <div class="section-title">VNet Peering Diagram</div>
+      <h2 class="section-title">VNet Peering Diagram</h2>
       <div class="card">
         <div class="graph-toolbar">
           <div class="graph-filters">
@@ -611,10 +684,10 @@ function Get-AerPageContent {
 @'
       <div class="page-header" id="lb-header"></div>
 
-      <div class="section-title">Summary</div>
+      <h2 class="section-title">Summary</h2>
       <div class="stat-tiles" id="lb-tiles"></div>
 
-      <div class="section-title">Load Balancers</div>
+      <h2 class="section-title">Load Balancers</h2>
       <div class="card">
         <div class="table-toolbar">
           <div class="table-search">
@@ -638,16 +711,16 @@ function Get-AerPageContent {
 @'
       <div class="page-header" id="obs-header"></div>
 
-      <div class="section-title">Monitoring Coverage</div>
+      <h2 class="section-title">Monitoring Coverage</h2>
       <div class="stat-tiles" id="obs-kpis"></div>
 
-      <div class="section-title">Coverage Analysis</div>
+      <h2 class="section-title">Coverage Analysis</h2>
       <div class="charts-row">
         <div class="card"><h3>Diagnostic Settings Coverage by Subscription</h3><div id="obs-chart-cov-sub"></div></div>
         <div class="card"><h3>Top Resource Types Without Diagnostic Settings</h3><div id="obs-chart-nodiag"></div></div>
       </div>
 
-      <div class="section-title">Resource Counts</div>
+      <h2 class="section-title">Resource Counts</h2>
       <div class="stat-tiles" id="obs-tiles"></div>
 '@
         }
@@ -655,10 +728,10 @@ function Get-AerPageContent {
 @'
       <div class="page-header" id="diag-header"></div>
 
-      <div class="section-title">Diagnostic Settings Coverage</div>
+      <h2 class="section-title">Diagnostic Settings Coverage</h2>
       <div class="stat-tiles" id="diag-cards"></div>
 
-      <div class="section-title">Resources</div>
+      <h2 class="section-title">Resources</h2>
       <div class="card">
         <div class="table-toolbar">
           <div class="table-search">
@@ -682,10 +755,10 @@ function Get-AerPageContent {
 @'
       <div class="page-header" id="dcr-header"></div>
 
-      <div class="section-title">Data Collection</div>
+      <h2 class="section-title">Data Collection</h2>
       <div class="stat-tiles" id="dcr-cards"></div>
 
-      <div class="section-title">VM &#8594; DCR &#8594; Destination</div>
+      <h2 class="section-title">VM &#8594; DCR &#8594; Destination</h2>
       <div class="card">
         <div class="graph-toolbar">
           <div class="graph-filters">
@@ -711,7 +784,7 @@ function Get-AerPageContent {
         </div>
       </div>
 
-      <div class="section-title">Data Collection Rules</div>
+      <h2 class="section-title">Data Collection Rules</h2>
       <div class="card">
         <div class="table-toolbar">
           <div class="table-search"><span class="table-search-icon"><svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span><input type="text" id="dcrtab-global-search" placeholder="Search DCRs..."/></div>
@@ -721,7 +794,7 @@ function Get-AerPageContent {
         <div class="pager" id="dcrtab-pager"></div>
       </div>
 
-      <div class="section-title">Machines &amp; Azure Monitor Agent</div>
+      <h2 class="section-title">Machines &amp; Azure Monitor Agent</h2>
       <div class="card">
         <div class="table-toolbar">
           <div class="table-search"><span class="table-search-icon"><svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span><input type="text" id="ama-global-search" placeholder="Search machines..."/></div>
@@ -731,7 +804,7 @@ function Get-AerPageContent {
         <div class="pager" id="ama-pager"></div>
       </div>
 
-      <div class="section-title">Data Collection Endpoints</div>
+      <h2 class="section-title">Data Collection Endpoints</h2>
       <div class="card">
         <div class="table-toolbar">
           <div class="table-search"><span class="table-search-icon"><svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span><input type="text" id="dce-global-search" placeholder="Search endpoints..."/></div>
@@ -746,7 +819,7 @@ function Get-AerPageContent {
 @'
       <div class="page-header" id="obsinv-header"></div>
 
-      <div class="section-title">Log Analytics Workspaces</div>
+      <h2 class="section-title">Log Analytics Workspaces</h2>
       <div class="card">
         <div class="table-toolbar">
           <div class="table-search"><span class="table-search-icon"><svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span><input type="text" id="obsinv-global-search" placeholder="Search workspaces..."/></div>
@@ -761,16 +834,16 @@ function Get-AerPageContent {
 @'
       <div class="page-header" id="policy-header"></div>
 
-      <div class="section-title">Compliance</div>
+      <h2 class="section-title">Compliance</h2>
       <div class="stat-tiles" id="policy-cards"></div>
 
-      <div class="section-title">Breakdown</div>
+      <h2 class="section-title">Breakdown</h2>
       <div class="charts-row">
         <div class="card"><h3>Resource Compliance</h3><div id="policy-chart-compliance"></div></div>
         <div class="card"><h3>Assignments by Effect</h3><div id="policy-chart-effect"></div></div>
       </div>
 
-      <div class="section-title">Assignments</div>
+      <h2 class="section-title">Assignments</h2>
       <div class="card">
         <div class="table-toolbar">
           <div class="table-search"><span class="table-search-icon"><svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span><input type="text" id="policy-global-search" placeholder="Search assignments..."/></div>
@@ -785,7 +858,7 @@ function Get-AerPageContent {
 @'
       <div class="page-header" id="exempt-header"></div>
 
-      <div class="section-title">Exemptions</div>
+      <h2 class="section-title">Exemptions</h2>
       <div class="card">
         <div class="table-toolbar">
           <div class="table-search"><span class="table-search-icon"><svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span><input type="text" id="exempt-global-search" placeholder="Search exemptions..."/></div>
@@ -800,10 +873,10 @@ function Get-AerPageContent {
 @'
       <div class="page-header" id="rem-header"></div>
 
-      <div class="section-title">Remediation</div>
+      <h2 class="section-title">Remediation</h2>
       <div class="stat-tiles" id="rem-cards"></div>
 
-      <div class="section-title">Policies to Remediate</div>
+      <h2 class="section-title">Policies to Remediate</h2>
       <div class="card">
         <div class="table-toolbar">
           <div class="table-search"><span class="table-search-icon"><svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span><input type="text" id="rem-global-search" placeholder="Search policies..."/></div>
@@ -813,7 +886,7 @@ function Get-AerPageContent {
         <div class="pager" id="rem-pager"></div>
       </div>
 
-      <div class="section-title">Recent Remediation Tasks</div>
+      <h2 class="section-title">Recent Remediation Tasks</h2>
       <div class="card">
         <div class="table-toolbar">
           <div class="table-search"><span class="table-search-icon"><svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span><input type="text" id="remtask-global-search" placeholder="Search tasks..."/></div>
@@ -828,10 +901,10 @@ function Get-AerPageContent {
 @'
       <div class="page-header" id="def-header"></div>
 
-      <div class="section-title">Security Posture (Defender for Cloud)</div>
+      <h2 class="section-title">Security Posture (Defender for Cloud)</h2>
       <div class="stat-tiles" id="def-cards"></div>
 
-      <div class="section-title">Defender Plans by Subscription</div>
+      <h2 class="section-title">Defender Plans by Subscription</h2>
       <div class="card">
         <div class="table-toolbar">
           <div class="table-search"><span class="table-search-icon"><svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span><input type="text" id="def-global-search" placeholder="Search subscriptions..."/></div>
@@ -846,10 +919,10 @@ function Get-AerPageContent {
 @'
       <div class="page-header" id="secrec-header"></div>
 
-      <div class="section-title">Recommendations by Risk Level</div>
+      <h2 class="section-title">Recommendations by Risk Level</h2>
       <div class="stat-tiles" id="secrec-cards"></div>
 
-      <div class="section-title">Recommendations</div>
+      <h2 class="section-title">Recommendations</h2>
       <div class="card">
         <div class="table-toolbar">
           <div class="table-search"><span class="table-search-icon"><svg class="icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span><input type="text" id="secrec-global-search" placeholder="Search recommendations..."/></div>
@@ -867,79 +940,83 @@ function Get-AerPageDocument {
     param([string] $Page, $Meta)
 
     $info    = $script:AerPages[$Page]
-    $sidebar = Get-AerSidebarHtml -Active $Page -Meta $Meta
+    $sidebar = Get-AerSidebarHtml -Active $Page
     $content = Get-AerPageContent -Page $Page
     $favicon = 'data:image/svg+xml;base64,' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:AerSvgLogo))
-    $exportActions = ''
-    $exportPanel = ''
+    $encode = { param($value) ConvertTo-AerHtmlText $value }
+    $header = ''
     if ($Page -eq 'overview') {
         $exportFiles = $null
         $exportProp = $Meta.PSObject.Properties['ExportFiles']
         if ($exportProp) { $exportFiles = $exportProp.Value }
         $xlsxHref = if ($exportFiles -and $exportFiles.PSObject.Properties['Xlsx']) { $exportFiles.Xlsx } else { $null }
         $pdfHref  = if ($exportFiles -and $exportFiles.PSObject.Properties['Pdf']) { $exportFiles.Pdf } else { $null }
-        $xlsxButton = if ($xlsxHref) { "<a class=`"export-btn excel`" href=`"$xlsxHref`" download title=`"Download Excel workbook`"><span>XLSX</span></a>" } else { '' }
-        $pdfButton  = if ($pdfHref)  { "<a class=`"export-btn pdf`" href=`"$pdfHref`" download title=`"Download PDF report`"><span>PDF</span></a>" } else { '' }
-        if ($xlsxButton -or $pdfButton) {
-            $exportActions = "<div class=`"topbar-actions`"><span class=`"topbar-action-label`">Export</span>$xlsxButton$pdfButton</div>"
-            $exportPanel = @"
-      <div class="export-panel">
-        <div class="export-panel-copy">
-          <div class="export-panel-kicker">Export</div>
-          <div class="export-panel-title">Download the report package</div>
-          <div class="export-panel-sub">Executive dashboard workbook and printable PDF generated with this run.</div>
-        </div>
-        <div class="export-panel-actions">
-          $xlsxButton
-          $pdfButton
-        </div>
+        $xlsxButton = if ($xlsxHref) { "<a class=`"btn`" href=`"$xlsxHref`" download title=`"Download Excel workbook`">$(Get-AerIcon download 15)<span>Excel</span></a>" } else { '' }
+        $pdfButton  = if ($pdfHref)  { "<a class=`"btn`" href=`"$pdfHref`" download title=`"Download PDF report`">$(Get-AerIcon download 15)<span>PDF</span></a>" } else { '' }
+        $header = @"
+      <div class="page-header">
+        <div><h1 class="page-header-title">Overview</h1>
+        <div class="page-header-sub">$(Get-AerText 'Azure resources, findings and recommendations of') $(& $encode $Meta.TenantDomain)</div></div>
+        <div class="page-header-actions">$xlsxButton$pdfButton</div>
       </div>
 "@
-        }
     }
 
     @"
 <!DOCTYPE html>
-<html lang="en-US">
+<html lang="$(if ($Meta.Language -eq 'pt-BR') { 'pt-BR' } else { 'en-US' })">
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <script>$(Get-AerThemeJs)</script>
-  <title>Azure Estate Report · $($info.Title)</title>
+  <title>Azure Estate Report · $(& $encode (Get-AerText $info.Title))</title>
   <link rel="icon" type="image/svg+xml" href="$favicon"/>
   <link rel="stylesheet" href="assets/style.css"/>
 </head>
 <body data-page="$Page">
 
-$sidebar
+<a class="skip-link" href="#page-content">Skip to the content</a>
 
-<div class="page-wrapper">
-
-  <div class="topbar">
-    <div class="topbar-left">
-      <div id="topbar-title" class="topbar-title">$($info.Title)</div>
-    </div>
-    <div class="topbar-right">
-      $exportActions
-      <button class="theme-btn" type="button" aria-label="Switch between the light and the dark theme" title="Light or dark theme"><span class="on-light">$(Get-AerIcon moon 18)</span><span class="on-dark">$(Get-AerIcon sun 18)</span></button>
-      <span class="topbar-meta">Generated <strong>$($Meta.GeneratedAt)</strong></span>
-    </div>
+<header class="titlebar">
+  <div class="titlebar-start">
+    <button class="icon-btn" id="sidebar-toggle" type="button" title="Collapse menu" aria-label="Menu" aria-controls="sidebar">$(Get-AerIcon menu 18)</button>
+    <a class="brand" href="index.html">
+      $($script:AerSvgLogo)
+      <span class="brand-name">Azure Estate Report</span>
+    </a>
   </div>
+  <div class="titlebar-search">
+    <span class="titlebar-search-icon">$(Get-AerIcon search 14)</span>
+    <input type="text" id="menu-search" placeholder="Search pages" autocomplete="off" role="combobox" aria-label="Search pages" aria-expanded="false" aria-controls="menu-results"/>
+    <kbd>Ctrl K</kbd>
+    <div class="menu-results" id="menu-results" role="listbox" aria-label="Pages"></div>
+  </div>
+  <div class="titlebar-end">
+    <button class="icon-btn theme-btn" type="button" aria-label="Switch between the light and the dark theme" title="Light or dark theme"><span class="on-light">$(Get-AerIcon moon 18)</span><span class="on-dark">$(Get-AerIcon sun 18)</span></button>
+  </div>
+</header>
 
-  <div class="page-content">
-    <div class="page active">
-$exportPanel
+<div class="shell-body">
+$sidebar
+  <div class="nav-scrim" id="nav-scrim"></div>
+  <main class="page-content" id="page-content" tabindex="-1">
+    <div class="page">
+$header
 $content
     </div>
-  </div>
-
-  <footer class="footer">
-    <span>Generated by <strong>AER</strong> v$($Meta.ModuleVersion) &#183; Read-only &#183; No changes made to your environment</span>
-    <span>$($Meta.Account) &#183; $($Meta.TenantDomain)</span>
-  </footer>
-
+  </main>
 </div>
+
+<footer class="statusbar">
+  <span class="status-item status-main" title="Tenant"><span>$(& $encode $Meta.TenantDomain)</span></span>
+  <span class="status-item status-wide"><span>$(& $encode $Meta.Account)</span></span>
+  <span class="status-item status-wide"><span>Read-only, no changes made to your environment</span></span>
+  <span class="status-end">
+    <span class="status-item"><span>$(Get-AerText 'Generated') $(& $encode $Meta.GeneratedAt)</span></span>
+    <span class="status-item status-wide"><span>AER v$(& $encode $Meta.ModuleVersion)</span></span>
+  </span>
+</footer>
 
 <script src="assets/data.js"></script>
 <script src="assets/app.js"></script>
@@ -956,6 +1033,7 @@ function New-AerReportSite {
     )
 
     $meta      = $ReportData.metadata
+    Set-AerLanguage "$($meta.Language)"
     $assetsDir = Join-Path $OutputPath 'assets'
     $null = New-Item -ItemType Directory -Force -Path $OutputPath
     $null = New-Item -ItemType Directory -Force -Path $assetsDir
@@ -973,7 +1051,7 @@ function New-AerReportSite {
 
     # One HTML file per menu item
     foreach ($page in $script:AerPages.Keys) {
-        $doc  = Get-AerPageDocument -Page $page -Meta $meta
+        $doc  = ConvertTo-AerLocalHtml (Get-AerPageDocument -Page $page -Meta $meta)
         $file = Join-Path $OutputPath $script:AerPages[$page].File
         $doc | Out-File -FilePath $file -Encoding utf8 -Force
     }

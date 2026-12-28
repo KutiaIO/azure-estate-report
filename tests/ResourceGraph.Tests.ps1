@@ -2,7 +2,7 @@
 
 BeforeAll {
     # Stand-ins, so that the tests run without the Az modules.
-    function Search-AzGraph { param($Query, $Subscription, $First, $Skip) }
+    function Search-AzGraph { param($Query, $Subscription, $First, $Skip, $SkipToken) }
     function Invoke-AzRestMethod { param($Method, $Path, $Payload) }
     . "$PSScriptRoot/../Core/ResourceGraph.ps1"
 }
@@ -25,6 +25,45 @@ Describe 'Invoke-AerArgQuery' {
         $result = Invoke-AerArgQuery -Query 'resources' -SubscriptionIds @('sub-aaa') -PageSize 2
         $result.id | Should -Be @('res-1', 'res-2', 'res-3')
         Should -Invoke Search-AzGraph -Times 1 -Exactly -ParameterFilter { $Skip -eq 2 }
+    }
+
+    Context 'with the response object that Az.ResourceGraph returns' {
+        BeforeAll {
+            # One object that is a list of rows and has the token of the next page.
+            class AerFakeResponse : System.Collections.Generic.List[object] { [string] $SkipToken }
+            function New-FakeResponse([object[]] $Rows, [string] $Token) {
+                $response = [AerFakeResponse]::new()
+                foreach ($row in $Rows) { $response.Add($row) }
+                $response.SkipToken = $Token
+                return , $response
+            }
+        }
+
+        It 'follows the token until the last page' {
+            Mock Search-AzGraph {
+                if ($SkipToken -eq 'page-2') { return , (New-FakeResponse @([pscustomobject]@{ id = 'res-3' }) '') }
+                return , (New-FakeResponse @([pscustomobject]@{ id = 'res-1' }, [pscustomobject]@{ id = 'res-2' }) 'page-2')
+            }
+            $result = Invoke-AerArgQuery -Query 'resources' -SubscriptionIds @('sub-aaa') -PageSize 2
+            $result.id | Should -Be @('res-1', 'res-2', 'res-3')
+            Should -Invoke Search-AzGraph -Times 2 -Exactly
+        }
+
+        It 'skips the rows it has when a full page comes without a token' {
+            Mock Search-AzGraph {
+                if ($Skip) { return , (New-FakeResponse @([pscustomobject]@{ id = 'res-3' }) '') }
+                return , (New-FakeResponse @([pscustomobject]@{ id = 'res-1' }, [pscustomobject]@{ id = 'res-2' }) '')
+            }
+            $result = Invoke-AerArgQuery -Query 'resources' -SubscriptionIds @('sub-aaa') -PageSize 2
+            $result.id | Should -Be @('res-1', 'res-2', 'res-3')
+        }
+
+        It 'returns rows, and not the response object' {
+            Mock Search-AzGraph { return , (New-FakeResponse @([pscustomobject]@{ id = 'res-1'; list = @(1, 2, 3) }) '') }
+            $result = @(Invoke-AerArgQuery -Query 'resources' -SubscriptionIds @('sub-aaa'))
+            $result.Count         | Should -Be 1
+            $result[0].list.Count | Should -Be 3
+        }
     }
 
     It 'throws when Azure refuses the query' {

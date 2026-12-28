@@ -6,13 +6,14 @@
 
 # Properties with values that Azure or this module define.
 $script:AerSafeProperties = [System.Collections.Generic.HashSet[string]]::new([string[]]@(
-    'GeneratedAt', 'ModuleVersion', 'PortalUrl', 'Collector'
+    'GeneratedAt', 'ModuleVersion', 'PortalUrl', 'Collector', 'FailedChecks'
     'Type', 'ResourceType', 'Label', 'Category', 'Kind', 'Location', 'Region', 'Tier', 'Sku', 'Size', 'VmSize'
     'Severity', 'Impact', 'RiskLevel', 'RiskFactors', 'Status', 'State', 'Health', 'PowerState', 'ProvisioningState'
     'Api', 'Version', 'AmaVersion', 'Os', 'OrchestrationMode', 'Protocol', 'NextHop', 'IdentityType', 'CreatedByType'
     'PricingTier', 'HaMode', 'LicenseType', 'ManagementMode', 'SqlEdition', 'SubPlan', 'IngestionAccess'
     'Effect', 'EnforcementMode', 'DataSourceKinds', 'Destinations', 'LogsEnabled', 'LogsDisabled', 'MetricsEnabled'
     'CreatedOn', 'ExpiresOn', 'LastChange', 'TimeCreated', 'Metric', 'Area', 'Change', 'Difference', 'PreviousGeneratedAt'
+    'Currency', 'Service', 'PeriodStart', 'PeriodEnd', 'Pillar', 'Command', 'CommandArc', 'Risk', 'HelpUrl', 'Language'
 ), [System.StringComparer]::OrdinalIgnoreCase)
 
 # Labels of the service details with values that Azure defines. The other details can hold names and addresses.
@@ -31,7 +32,7 @@ $script:AerTextProperties = [System.Collections.Generic.HashSet[string]]::new([s
 
 # Text that people write, and local file paths.
 $script:AerRemovedProperties = [System.Collections.Generic.HashSet[string]]::new([string[]]@(
-    'Description', 'StackTrace'
+    'Description', 'StackTrace', 'Pattern'
 ), [System.StringComparer]::OrdinalIgnoreCase)
 
 $script:AerGuidPattern  = '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'
@@ -83,6 +84,10 @@ function ConvertTo-AerAnonymousText {
     if ($script:AerSafeProperties.Contains($Property)) { return $Value }
     if ($Property -eq 'Streams' -and $Value -like 'Microsoft-*') { return $Value }
     if ($Property -eq 'Image' -and $Value -match '^(\w[\w-]*:[\w.-]+:[\w.-]+(:[\w.-]+)?|SQL Server .*)$') { return $Value }
+
+    if ($Property -eq 'Details' -and $Value -match '^AzureMonitor(Linux|Windows)Agent$') { return $Value }
+    if ($Property -in 'TagName', 'MissingTags') { return Get-AerLabel $State "tag:$Value" 'tag' }
+    if ($Property -in 'TagValue', 'Allowed') { return Get-AerLabel $State $Value 'value' }
 
     # Dates, plain numbers, sizes and on/off values
     if ($Value -match '^\d{4}-\d\d-\d\d([T ][\d:.]+(Z| UTC)?)?$' -or

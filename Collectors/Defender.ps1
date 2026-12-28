@@ -13,7 +13,7 @@ function Get-AerDefender {
     }
     function SubName($id) { if (-not $id) { return 'Unknown' }; $n = $subLookup[$id.ToLowerInvariant()]; if ($n) { $n } else { $id } }
     function Leaf($id) { if ($id) { ($id -split '/')[-1] } else { '' } }
-    function FromJson($s) { if ($s -and "$s" -ne 'null') { try { $s | ConvertFrom-Json } catch { $null } } else { $null } }
+    function FromJson($s) { if ($s -and "$s" -ne 'null') { try { $s | ConvertFrom-Json } catch { } } }   # nothing, not $null, so that @() is empty
     function ArgRows($query) { Expand-AerRows (Invoke-AerArgQuery -SubscriptionIds $SubscriptionIds -Query $query) }
     function ResScope($resId) {
         $s = "$resId"

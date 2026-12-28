@@ -19,6 +19,11 @@
 
 - **One command, full estate.** `Invoke-AerReport` discovers every subscription you can access and produces a complete report.
 - **100% read-only.** AER never creates, changes, or deletes anything in Azure. Safe to run in production.
+- **Real cost.** What Azure billed in the last 30 days by subscription, service and resource, and how much each cost finding can save, in your billing currency or in dollars.
+- **Well-Architected score.** A score from 0 to 100 for each pillar, and its evolution from report to report.
+- **A command for each finding.** The Azure CLI command that fixes it, ready to copy, with its risk. AER runs none of them.
+- **Your tag rules.** Define the tags that every resource must have, and see which ones do not follow them.
+- **English and Portuguese.** The pages, the workbook and the PDF in the language you choose.
 - **Fully offline output.** The report is plain HTML/CSS/JS with the data embedded — share the folder, open it on an air-gapped machine, attach it to a ticket.
 - **Executive XLSX and PDF exports.** The home page includes buttons to download a rich Excel workbook and a share-ready PDF report.
 - **Compare and share.** See what changed since an earlier report, or hide the real names before you share one.
@@ -29,15 +34,15 @@
 
 | Area | Pages |
 |------|-------|
-| **Assessment** | Overview · Resource Inventory · Cloud Structure (management groups & subscriptions) · Azure Advisor · Changes since an earlier report |
+| **Assessment** | Overview · Resource Inventory · Well-Architected Score · Cloud Structure (management groups & subscriptions) · Azure Advisor · Cost by Subscription · Changes since an earlier report |
 | **Compute** | Virtual Machines · Virtual Machine Scale Sets |
 | **Databases** | Overview · Relational (incl. SQL-on-VM) · NoSQL · Cache · Analytics · Table Storage |
 | **Applications** | Overview · Web / App Services · Functions & Logic Apps · Containers · API & Integration · AKS |
 | **Network** | Overview (IP utilization, DNS, balancers) · Virtual Networks (subnets, UDRs, peering diagram) · Load Balancers |
 | **Observability** | Coverage Overview · Diagnostic Settings · AMA & Data Collection (VM→DCR→destination diagram) · Inventory (Log Analytics / App Insights) |
-| **Policy** | Overview (compliance, assignments by effect) · Exemptions · Remediation |
+| **Policy** | Overview (compliance, assignments by effect) · Exemptions · Remediation · Tag Compliance |
 | **Security** | Defender for Cloud Overview (plan coverage) · Recommendations |
-| **Findings** | Cost optimization · Observability recommendations · General (security/config gaps) |
+| **Findings** | Cost optimization (with the saving) · Observability recommendations · General (security/config gaps) — each finding with the command that fixes it |
 
 Every data table supports global search, per-column multi-select filters, column show/hide (persisted), column resize, pagination and an expandable detail accordion.
 
@@ -47,10 +52,10 @@ In addition to the offline HTML site, every run creates an `exports/` folder ins
 
 | File | Contents |
 |------|----------|
-| `exports/aer-report.xlsx` | Excel workbook with a first **Dashboard** sheet, executive KPIs, estate distribution, compute panels, operational signals, and executive/technical tabs for inventory, findings, Advisor, Defender, Policy, data services, applications and collection errors. |
-| `exports/aer-report.pdf` | Landscape PDF report with an executive cover, key metrics and printable table pages for inventory, security/cost findings and Azure Advisor recommendations. |
+| `exports/aer-report.xlsx` | Excel workbook with a first **Dashboard** sheet, executive KPIs, estate distribution, compute panels, operational signals, and executive/technical tabs for score, cost, inventory, findings, fix commands, tags, Advisor, Defender, Policy, data services, applications and collection errors. |
+| `exports/aer-report.pdf` | Landscape PDF report with an executive cover, key metrics and printable table pages for score, cost, tags, inventory, security/cost findings and Azure Advisor recommendations. |
 
-The links are shown on the HTML report home page, both in the top bar and in the export panel. Files are generated locally alongside the report and do not depend on external services.
+The buttons to download them are at the top of the Overview page. Files are generated locally alongside the report and do not depend on external services.
 
 ---
 
@@ -73,9 +78,17 @@ Invoke-AerReport -SampleData -OutputPath ./output-test/sample -OpenReport
 |-----------------|---------------|
 | ![Cloud structure](assets/images/assessment-cloudStructure.png) | ![Azure Advisor](assets/images/assessment-advisor.png) |
 
-| Changes |
-|---------|
-| ![Changes since an earlier report](assets/images/assessment-changes.png) |
+| Well-Architected Score | Cost by Subscription |
+|------------------------|----------------------|
+| ![Well-Architected Score](assets/images/assessment-score.png) | ![Cost by Subscription](assets/images/assessment-cost.png) |
+
+| Changes | Dark theme |
+|---------|------------|
+| ![Changes since an earlier report](assets/images/assessment-changes.png) | ![Overview in the dark theme](assets/images/assessment-overview-dark.png) |
+
+| Report in Portuguese (`-Language pt-BR`) |
+|------------------------------------------|
+| ![Overview in Portuguese](assets/images/assessment-overview-ptbr.png) |
 
 ### Compute
 
@@ -125,6 +138,10 @@ Invoke-AerReport -SampleData -OutputPath ./output-test/sample -OpenReport
 |-----------------|------------|-------------|
 | ![Policy overview](assets/images/policy-overview.png) | ![Policy exemptions](assets/images/policy-exemption.png) | ![Policy remediation](assets/images/policy-remediation.png) |
 
+| Tag Compliance |
+|----------------|
+| ![Tag Compliance](assets/images/policy-tags.png) |
+
 | Security Overview | Security Recommendations |
 |-------------------|--------------------------|
 | ![Security overview](assets/images/security-overview.png) | ![Security recommendations](assets/images/security-recommendation.png) |
@@ -145,6 +162,7 @@ Invoke-AerReport -SampleData -OutputPath ./output-test/sample -OpenReport
 - **Azure RBAC** on the target scope:
   - `Reader` — minimum, for inventory and most pages
   - `Monitoring Reader` — recommended, for richer observability data
+  - `Cost Management Reader` — for the cost and the savings. *Reader* also works in most agreements, when the billing owner lets users see the charges. Without access, the pages say that the cost was not read
   - To read App Service settings (App Insights coverage) the identity needs `Microsoft.Web/sites/config/list/Action` ; with plain *Reader* that signal is skipped gracefully. App settings can hold secrets: AER only checks for the Application Insights names and writes no setting to the report ([details](https://kutiaio.github.io/azure-estate-report/guide.html#permissions)).
 
 ## 📦 Installation
@@ -176,13 +194,13 @@ Invoke-AerReport -SampleData -OutputPath .\aer-sample -OpenReport
 ```
 
 ```
-  AER · Azure Estate Report v0.1.7
+  AER · Azure Estate Report v0.2.0
   ──────────────────────────────────────────────
   ▶ Resolving Azure context…
   ✓ Signed in as you@contoso.com  tenant: contoso.onmicrosoft.com
   ✓ 21 subscription(s) in scope
-  ▶ Collecting estate data…  21 collectors · parallelism 4
-  ✓ Collected all 21 data sets
+  ▶ Collecting estate data…  22 collectors · parallelism 4
+  ✓ Collected all 22 data sets
   ▶ Rendering HTML report…
   ✓ Report generated  C:\...\aer-report\index.html
   ✓ Excel export      C:\...\aer-report\exports\aer-report.xlsx
@@ -215,6 +233,12 @@ Invoke-AerReport -ExcludeSubscriptionName 'Sandbox','Lab' -MaxParallelCollectors
 # Show what changed since an earlier report
 Invoke-AerReport -OutputPath .\report-june -CompareWith .\report-may
 
+# Check the tags against your own rules
+Invoke-AerReport -TagRules .\tag-rules.json
+
+# The report in Portuguese, with the cost in US dollars
+Invoke-AerReport -Language pt-BR -Currency USD
+
 # A report without real names, IDs or addresses
 Invoke-AerReport -OutputPath .\report-to-share -Anonymize
 
@@ -227,7 +251,7 @@ Invoke-AerReport -SampleData -OutputPath .\aer-sample -OpenReport
 
 # Capture a summary object for automation
 $r = Invoke-AerReport -PassThru
-$r.Resources; $r.IndexHtml; $r.ExcelWorkbook; $r.PdfReport
+$r.Resources; $r.Score; $r.MonthlyCost; $r.MonthlySavings; $r.IndexHtml; $r.ExcelWorkbook; $r.PdfReport
 ```
 
 ### Parameters
@@ -238,11 +262,39 @@ $r.Resources; $r.IndexHtml; $r.ExcelWorkbook; $r.PdfReport
 | `-SubscriptionId` | string[] | *(all)* | One or more subscription IDs to include. |
 | `-ExcludeSubscriptionName` | string[] | *(none)* | Exclude subscriptions with this text in any part of the name (case-insensitive). |
 | `-MaxParallelCollectors` | int (1–10) | `4` | Number of collectors to run concurrently. |
-| `-CompareWith` | string | *(none)* | Folder of an earlier report. The Changes page shows what was added, removed or changed since then. |
+| `-CompareWith` | string | *(none)* | Folder of an earlier report. The Changes page shows what was added, removed or changed since then, and the score keeps its history. |
+| `-TagRules` | string | *(none)* | JSON file with the tags that every resource must have. See [Tag rules](#tag-rules). |
+| `-Currency` | `Billing`, `USD` | `Billing` | Currency of the cost. With subscriptions billed in more than one currency, the report uses dollars. |
+| `-Language` | `en`, `pt-BR` | `en` | Language of the pages, the workbook and the PDF. The text that Azure writes, such as Advisor recommendations, stays in English. |
 | `-Anonymize` | switch | off | Replace names, IDs and addresses with labels such as `resource-12`. [Review the result](https://kutiaio.github.io/azure-estate-report/guide.html#share) before you share it. |
 | `-SampleData` | switch | off | Generate a rich fake-data report without connecting to Azure. Useful for screenshots, demos and layout validation. |
 | `-OpenReport` | switch | off | Open the report in the browser when finished. |
 | `-PassThru` | switch | off | Return a summary object (paths, counts, duration). |
+
+### Tag rules
+
+Write the rules in a JSON file, such as [examples/tag-rules.json](examples/tag-rules.json), and give its path with `-TagRules`:
+
+```json
+{
+  "required": [
+    { "name": "owner" },
+    { "name": "environment", "allowed": ["prod", "test", "dev"] },
+    { "name": "costCenter", "pattern": "^cc-[0-9]{4}$" }
+  ],
+  "excludeTypes": ["microsoft.network/networkwatchers"]
+}
+```
+
+- `allowed` is the list of accepted values, and `pattern` is a regular expression. A rule with only the name accepts any value.
+- Azure ignores the case of tag names, and so does AER. The values must match the case.
+- `excludeTypes` leaves out types of resource. It accepts `*`, such as `microsoft.insights/*`.
+
+### How the score works
+
+Each pillar is the average of the signals that the report could read, from 0 to 100, and the overall score is the average of the pillars. The signals are the Azure Advisor score, Defender for Cloud assessments, the checks of the General page, the cost without waste, diagnostic settings, the Azure Monitor Agent, policy compliance and your tag rules. The Well-Architected Score page lists each one with its value. It is a guide to follow the evolution, and not the official assessment of Microsoft.
+
+To see the evolution, compare each report with the one before it: `Invoke-AerReport -OutputPath .\report-june -CompareWith .\report-may`.
 
 Full help is available in the console:
 
@@ -267,6 +319,10 @@ AER.psd1 / AER.psm1          Module manifest + loader (dot-sources everything)
 Public/Invoke-AERReport.ps1  Orchestrator (context → parallel collection → render)
 Core/ResourceGraph.ps1       ARG query helper, columnar-safe row expander, ARM batch, aggregators
 Core/Compare.ps1             What changed between two reports
+Core/Savings.ps1             The cost of each resource in the cost findings
+Core/Score.ps1               The score of each pillar
+Core/Tags.ps1                The tag rules and who follows them
+Core/Remediation.ps1         The command that fixes each finding
 Core/Anonymize.ps1           Labels in place of names, IDs and addresses
 Collectors/*.ps1             One Get-Aer* function per domain → returns a plain object
 Renderer/
@@ -275,6 +331,8 @@ Renderer/
   Assets/Script.ps1          The single-IIFE vanilla-JS app (tables, charts, diagrams)
   Assets/Style.ps1           The stylesheet, with the light and dark themes
   Assets/Icons.ps1           The icons (Lucide)
+  Assets/Strings.ps1         The Portuguese texts
+examples/tag-rules.json      An example for -TagRules
 ```
 
 The flow: **collectors** query Azure and return PowerShell objects → the orchestrator serializes them into `window.AerData` → the **renderer** emits one HTML file per page plus shared `assets/` (style.css, app.js, data.js) → the exporter creates `exports/aer-report.xlsx` and `exports/aer-report.pdf`. The JS reads `AerData` and builds the UI on the client.
@@ -311,6 +369,7 @@ Invoke-AerReport -OutputPath ./output-test   # ./output-test is git-ignored
 2. **Wire it** in `Public/Invoke-AERReport.ps1` (four touch points): the `$collectors` array, the `$collectorFile` switch, the `$data` switch, and the `$reportData` key.
 3. **Page** — in `Renderer/Dashboard.ps1`: add a `$script:AerPages` entry, a `navItem` in the sidebar, and an HTML scaffold in `Get-AerPageContent`.
 4. **Render** — in `Renderer/Assets/Script.ps1`: read `d.myThing` and build the UI (reuse `initDataTable`, `renderDonut`, `renderBars`, `setHeader`, `kvGrid`, the cell-pill helpers).
+5. **Language** — put the text for people inside `T('...')`, in English, and add its line to `Renderer/Assets/Strings.ps1`. A test finds the texts without a translation.
 
 ### Conventions & gotchas (learned the hard way)
 
