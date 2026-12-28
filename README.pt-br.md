@@ -6,8 +6,10 @@ O **AER** é um módulo PowerShell 7 que conecta no Azure com as suas credenciai
 
 > 🌐 **English:** veja [README.md](README.md) (versão principal)
 
-[![PowerShell](https://img.shields.io/badge/PowerShell-7%2B-5391FE?logo=powershell&logoColor=white)](https://learn.microsoft.com/powershell/)
-[![Publish PowerShell Gallery](https://github.com/TrimTechBr/azure-estate-report/actions/workflows/publish-powershell-gallery.yml/badge.svg)](https://github.com/TrimTechBr/azure-estate-report/actions/workflows/publish-powershell-gallery.yml)
+**[Site](https://kutiaio.github.io/azure-estate-report/)** · **[Guia](https://kutiaio.github.io/azure-estate-report/guide.html)** · **[Relatório de exemplo](https://kutiaio.github.io/azure-estate-report/sample/)** (em inglês)
+
+[![PowerShell](https://img.shields.io/badge/PowerShell-7.1%2B-5391FE?logo=powershell&logoColor=white)](https://learn.microsoft.com/powershell/)
+[![Publish PowerShell Gallery](https://github.com/KutiaIO/azure-estate-report/actions/workflows/publish-powershell-gallery.yml/badge.svg)](https://github.com/KutiaIO/azure-estate-report/actions/workflows/publish-powershell-gallery.yml)
 [![Somente leitura](https://img.shields.io/badge/modo-somente%20leitura-2ea44f)](#-seguran%C3%A7a--privacidade)
 [![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)](#-licen%C3%A7a)
 
@@ -56,7 +58,7 @@ Os links aparecem na página inicial do relatório HTML, no topo e no painel de 
 Você pode gerar um relatório local de exemplo sem conectar no Azure:
 
 ```powershell
-Import-Module ./Aer.psd1 -Force
+Import-Module ./AER.psd1 -Force
 Invoke-AerReport -SampleData -OutputPath ./output-test/sample -OpenReport
 ```
 
@@ -132,27 +134,21 @@ Invoke-AerReport -SampleData -OutputPath ./output-test/sample -OpenReport
 
 ## ✅ Requisitos
 
-- **PowerShell 7.0+** (`pwsh`)
+- **PowerShell 7.1+** (`pwsh`)
 - **Módulos Az**: `Az.Accounts`, `Az.ResourceGraph`
 - Uma **sessão Azure autenticada** (`Connect-AzAccount`)
 - **RBAC no escopo alvo**:
   - `Reader` — mínimo, para o inventário e a maioria das páginas
   - `Monitoring Reader` — recomendado, para dados de observabilidade mais ricos
-  - Para ler app settings de App Services (cobertura de App Insights) é necessário `Microsoft.Web/sites/config/list/Action` (ex.: *Website Contributor*); com *Reader* simples esse sinal é ignorado sem erro.
+  - Para ler app settings de App Services (cobertura de App Insights) é necessário `Microsoft.Web/sites/config/list/Action` ; com *Reader* simples esse sinal é ignorado sem erro. App settings podem conter segredos: o AER só procura os nomes do Application Insights e não grava nenhuma configuração no relatório ([detalhes](https://kutiaio.github.io/azure-estate-report/guide.html#permissions)).
 
 ## 📦 Instalação
 
 ```powershell
-# Clone o repositório
-git clone https://github.com/TrimTechBr/azure-state-report.git
-cd azure-state-report
-
-# Instale as dependências do Azure (uma vez)
-Install-Module Az.Accounts, Az.ResourceGraph -Scope CurrentUser
-
-# Importe o módulo
-Import-Module ./Aer.psd1
+Install-Module AER -Scope CurrentUser
 ```
+
+Isso instala o módulo da [PowerShell Gallery](https://www.powershellgallery.com/packages/AER), junto com `Az.Accounts` e `Az.ResourceGraph`. Para rodar a partir do código-fonte, veja [Setup de desenvolvimento](#setup-de-desenvolvimento).
 
 ## 🚀 Começo rápido
 
@@ -175,7 +171,7 @@ Invoke-AerReport -SampleData -OutputPath .\aer-sample -OpenReport
 ```
 
 ```
-  AER · Azure Estate Report v0.1.0
+  AER · Azure Estate Report v0.1.6
   ──────────────────────────────────────────────
   ▶ Resolving Azure context…
   ✓ Signed in as voce@contoso.com  tenant: contoso.onmicrosoft.com
@@ -225,7 +221,7 @@ $r.Resources; $r.IndexHtml; $r.ExcelWorkbook; $r.PdfReport
 |-----------|------|--------|-----------|
 | `-OutputPath` | string | `.\aer-report` | Pasta do relatório HTML (criada se não existir). Entrada: `index.html`. |
 | `-SubscriptionId` | string[] | *(todas)* | Um ou mais IDs de subscription a incluir. |
-| `-ExcludeSubscriptionName` | string[] | *(nenhuma)* | Nomes de subscription a excluir (exato, sem distinção de maiúsculas). |
+| `-ExcludeSubscriptionName` | string[] | *(nenhuma)* | Exclui as subscriptions que têm este texto em qualquer parte do nome (sem distinção de maiúsculas). |
 | `-MaxParallelCollectors` | int (1–10) | `4` | Quantos coletores rodam em paralelo. |
 | `-SampleData` | switch | off | Gera um relatório rico com dados fake sem conectar no Azure. Útil para screenshots, demos e validação de layout. |
 | `-OpenReport` | switch | off | Abre o relatório no navegador ao terminar. |
@@ -250,8 +246,8 @@ Get-Help Invoke-AerReport -Examples
 ## 🧱 Arquitetura
 
 ```
-Aer.psd1 / Aer.psm1          Manifest + loader do módulo (faz dot-source de tudo)
-Public/Invoke-AerReport.ps1  Orquestrador (contexto → coleta paralela → render)
+AER.psd1 / AER.psm1          Manifest + loader do módulo (faz dot-source de tudo)
+Public/Invoke-AERReport.ps1  Orquestrador (contexto → coleta paralela → render)
 Core/ResourceGraph.ps1       Helper de query ARG, expansor de linhas columnar-safe, batch ARM, agregadores
 Collectors/*.ps1             Uma função Get-Aer* por domínio → retorna um objeto simples
 Renderer/
@@ -267,32 +263,32 @@ O fluxo: os **coletores** consultam o Azure e retornam objetos PowerShell → o 
 
 ## 🤝 Como contribuir
 
-Contribuições são muito bem-vindas — novos coletores, páginas, checagens, correções e docs.
+Contribuições são muito bem-vindas — novos coletores, páginas, checagens, correções e docs. O [CONTRIBUTING.md](CONTRIBUTING.md) (em inglês) tem as regras, os testes e como publicar uma versão. Para relatar uma vulnerabilidade, siga o [SECURITY.md](SECURITY.md).
 
 ### Setup de desenvolvimento
 
 ```powershell
-git clone https://github.com/TrimTechBr/azure-state-report.git
-cd azure-state-report
+git clone https://github.com/KutiaIO/azure-estate-report.git
+cd azure-estate-report
 Install-Module Az.Accounts, Az.ResourceGraph -Scope CurrentUser
 Connect-AzAccount
-Import-Module ./Aer.psd1 -Force
+Import-Module ./AER.psd1 -Force
 Invoke-AerReport -OutputPath ./output-test   # ./output-test está no .gitignore
 ```
 
-> 💡 O PowerShell faz cache dos módulos importados. Após editar qualquer `.ps1`, rode `Import-Module ./Aer.psd1 -Force` (ou abra um terminal novo) antes de regenerar.
+> 💡 O PowerShell faz cache dos módulos importados. Após editar qualquer `.ps1`, rode `Import-Module ./AER.psd1 -Force` (ou abra um terminal novo) antes de regenerar.
 
 ### Fluxo de branches & PR
 
-1. Crie a branch a partir de `develop` (ex.: `feature-xxxx` / `fix-...`).
+1. Crie a branch a partir de `main` (ex.: `feature-xxxx` / `fix-...`).
 2. Faça commits objetivos.
-3. Abra um Pull Request para `develop`. Mantenha o PR focado em uma feature/correção.
+3. Abra um Pull Request para `main`. Mantenha o PR focado em uma feature/correção.
 4. Descreva o que mudou e como você validou.
 
 ### Adicionando uma nova seção de domínio (o padrão)
 
 1. **Coletor** — crie `Collectors/MinhaCoisa.ps1` com `Get-AerMinhaCoisa` retornando um `[pscustomobject]`.
-2. **Conecte** em `Public/Invoke-AerReport.ps1` (quatro pontos): o array `$collectors`, o switch `$collectorFile`, o switch `$data` e a chave em `$reportData`.
+2. **Conecte** em `Public/Invoke-AERReport.ps1` (quatro pontos): o array `$collectors`, o switch `$collectorFile`, o switch `$data` e a chave em `$reportData`.
 3. **Página** — em `Renderer/Dashboard.ps1`: adicione uma entrada em `$script:AerPages`, um `navItem` no menu e um scaffold HTML em `Get-AerPageContent`.
 4. **Render** — em `Renderer/Assets/Script.ps1`: leia `d.minhaCoisa` e monte a UI (reaproveite `initDataTable`, `renderDonut`, `renderBars`, `setHeader`, `kvGrid` e os helpers de pills).
 
@@ -308,7 +304,7 @@ Invoke-AerReport -OutputPath ./output-test   # ./output-test está no .gitignore
 - **Valide antes de commitar:**
   ```powershell
   [System.Management.Automation.Language.Parser]::ParseFile('caminho\arquivo.ps1',[ref]$null,[ref]([ref]$errs).Value)
-  Import-Module ./Aer.psd1 -Force; Invoke-AerReport -OutputPath ./output-test
+  Import-Module ./AER.psd1 -Force; Invoke-AerReport -OutputPath ./output-test
   ```
 
 ---
@@ -317,9 +313,10 @@ Invoke-AerReport -OutputPath ./output-test   # ./output-test está no .gitignore
 
 - Mais páginas de Network (regras de NSG, route tables, Azure Firewall, public IPs)
 - Páginas de detalhe por categoria para seções adicionais
-- Publicação na PowerShell Gallery
 - Exportação opcional em CSV dos dados coletados
 
 ## 📄 Licença
 
-MIT © AER contributors. Veja [LICENSE](LICENSE).
+MIT. Veja [LICENSE](LICENSE). Por [Kutia](https://kutia.io/). Sem afiliação com a Microsoft.
+
+Para ir mais fundo no monitoramento, categoria por categoria de log, veja o [Azure Observability Report](https://kutiaio.github.io/azure-observability-report/).

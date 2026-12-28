@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script src="js/theme.js"></script>
+<title>Azure Estate Report guide</title>
+<meta name="description" content="Install the AER PowerShell module, give it the permissions it needs, choose the subscriptions, and run it on a schedule.">
+<link rel="canonical" href="https://kutiaio.github.io/azure-estate-report/guide.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Azure Estate Report guide">
+<meta property="og:description" content="Install the AER PowerShell module, give it the permissions it needs, choose the subscriptions, and run it on a schedule.">
+<meta property="og:url" content="https://kutiaio.github.io/azure-estate-report/guide.html">
+<meta property="og:image" content="https://kutiaio.github.io/azure-estate-report/social.png">
+<meta property="og:image:alt" content="Azure Estate Report: Your whole Azure estate in one report">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/poppins-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/poppins-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<div class="in">
+<a class="logo" href="./"><img src="favicon.svg" alt="" width="32" height="32"><span>Azure Estate Report <small>by Kutia</small></span></a>
+<nav aria-label="Main">
+<a href="report.html">The report</a>
+<a href="guide.html" aria-current="page">Guide</a>
+<a href="sample/">Sample</a>
+<a href="https://github.com/KutiaIO/azure-estate-report">GitHub</a>
+</nav>
+<button class="theme" type="button">
+<span class="on-light"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7z"/></svg><span class="sr">Switch to the dark theme</span></span>
+<span class="on-dark"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="3.5"/><path d="M10 2v1.5M10 16.5V18M2 10h1.5M16.5 10H18M4.3 4.3l1.1 1.1M14.6 14.6l1.1 1.1M4.3 15.7l1.1-1.1M14.6 5.4l1.1-1.1"/></svg><span class="sr">Switch to the light theme</span></span>
+</button>
+</div>
+</header>
+<main id="main">
+<div class="band"><div class="in">
+<div class="head">
+<h1>Guide</h1>
+<p class="lead">From the installation to a report that runs on a schedule.</p>
+</div>
+<div class="page">
+<nav class="toc" aria-label="Guide"><ul>
+<li><a href="#install">Install</a></li>
+<li><a href="#sample">Try it without Azure</a></li>
+<li><a href="#run">Generate the report</a></li>
+<li><a href="#options">Options</a></li>
+<li><a href="#permissions">Permissions</a></li>
+<li><a href="#automation">Run it on a schedule</a></li>
+<li><a href="#privacy">What is in the files</a></li>
+<li><a href="#troubleshooting">Troubleshooting</a></li>
+<li><a href="#limits">Limits</a></li>
+</ul></nav>
+<div class="doc">
+<section id="install" aria-labelledby="install-title">
+<h2 id="install-title">Install</h2>
+<p>You need PowerShell 7.1 or later. Check it with <code class="nb">$PSVersionTable.PSVersion</code>. Windows PowerShell 5.1 does not work.</p>
+<div class="code"><pre tabindex="0"><code>Install-Module AER -Scope CurrentUser</code></pre></div>
+<p>This also installs <code class="nb">Az.Accounts</code> and <code class="nb">Az.ResourceGraph</code>. To update later:</p>
+<div class="code"><pre tabindex="0"><code>Update-Module AER</code></pre></div>
+<p>To run it from the source code instead:</p>
+<div class="code"><pre tabindex="0"><code>git clone https://github.com/KutiaIO/azure-estate-report.git
+cd azure-estate-report
+Install-Module Az.Accounts, Az.ResourceGraph -Scope CurrentUser
+Import-Module ./AER.psd1</code></pre></div>
+</section>
+<section id="sample" aria-labelledby="sample-title">
+<h2 id="sample-title">Try it without Azure</h2>
+<div class="code"><pre tabindex="0"><code>Invoke-AerReport -SampleData -OutputPath ./aer-sample -OpenReport</code></pre></div>
+<p>This writes a full report from made-up data. It does not sign in or connect to Azure. The <a href="sample/">sample on this website</a> comes from the same data.</p>
+</section>
+<section id="run" aria-labelledby="run-title">
+<h2 id="run-title">Generate the report</h2>
+<div class="code"><pre tabindex="0"><code>Connect-AzAccount
+Invoke-AerReport -OpenReport</code></pre></div>
+<p>It reads every enabled subscription that you can access, and writes the report to the <code class="nb">aer-report</code> folder. Open <code class="nb">index.html</code> in any browser. To share the report, send the whole folder, not just that file.</p>
+<p>If you have access to more than one tenant, sign in to the right one with <code class="nb">Connect-AzAccount -Tenant</code>.</p>
+</section>
+<section id="options" aria-labelledby="options-title">
+<h2 id="options-title">Options</h2>
+<div class="scroll box"><table class="stack">
+<thead><tr><th scope="col">Option</th><th scope="col">Use</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code class="nb">-OutputPath</code></th><td>Folder for the report. The default is <code class="nb">./aer-report</code></td></tr>
+<tr><th scope="row"><code class="nb">-SubscriptionId</code></th><td>Only these subscriptions, by ID</td></tr>
+<tr><th scope="row"><code class="nb">-ExcludeSubscriptionName</code></th><td>Leave out subscriptions with this text in the name</td></tr>
+<tr><th scope="row"><code class="nb">-MaxParallelCollectors</code></th><td>How many collectors run at the same time, from 1 to 10. The default is 4</td></tr>
+<tr><th scope="row"><code class="nb">-SampleData</code></th><td>Use made-up data and do not connect to Azure</td></tr>
+<tr><th scope="row"><code class="nb">-OpenReport</code></th><td>Open the report in the browser at the end</td></tr>
+<tr><th scope="row"><code class="nb">-PassThru</code></th><td>Return an object with the paths, the main numbers and the errors</td></tr>
+</tbody>
+</table></div>
+<p>For example, leave out two groups of subscriptions:</p>
+<div class="code"><pre tabindex="0"><code>Invoke-AerReport -ExcludeSubscriptionName 'Sandbox', 'Visual Studio'</code></pre></div>
+<p>This matches any part of the name, so <code class="nb">Sandbox</code> also leaves out <code class="nb">Data Sandbox 2</code>. <code class="nb">Get-Help Invoke-AerReport -Full</code> has the complete help.</p>
+</section>
+<section id="permissions" aria-labelledby="permissions-title">
+<h2 id="permissions-title">Permissions</h2>
+<p>The report shows what your account can read, and nothing more.</p>
+<div class="scroll box"><table class="stack">
+<thead><tr><th scope="col">Role</th><th scope="col">What for</th></tr></thead>
+<tbody>
+<tr><th scope="row">Reader</th><td>Enough for most pages. Assign it to the subscriptions, or to a management group to see the hierarchy</td></tr>
+<tr><th scope="row">Monitoring Reader</th><td>Optional. More detail about monitoring</td></tr>
+<tr><th scope="row">Permission to list app settings</th><td>Optional. Finds apps that send data to Application Insights through their settings</td></tr>
+</tbody>
+</table></div>
+<h3>App settings can hold secrets</h3>
+<p>To find Application Insights, the module asks Azure for the settings of each web app. That needs the <code class="nb">Microsoft.Web/sites/config/list/Action</code> permission, which Reader does not have. Without it, this one signal is skipped and the rest of the report works.</p>
+<p>With it, Azure returns the values of the settings to the module. It only looks for the Application Insights names, and writes no setting or value to the report. If you do not need this signal, use Reader.</p>
+</section>
+<section id="automation" aria-labelledby="automation-title">
+<h2 id="automation-title">Run it on a schedule</h2>
+<p>On a machine or runner with a managed identity that has the Reader role:</p>
+<div class="code"><pre tabindex="0"><code>Connect-AzAccount -Identity
+$report = Invoke-AerReport -OutputPath ./aer-report -PassThru
+
+if ($report.CollectionErrors -gt 0) {
+    Write-Warning "$($report.CollectionErrors) collectors failed"
+}</code></pre></div>
+<p><code class="nb">-PassThru</code> returns the paths in <code class="nb">IndexHtml</code>, <code class="nb">ExcelWorkbook</code> and <code class="nb">PdfReport</code>, and numbers such as <code class="nb">Resources</code>, <code class="nb">SecurityGaps</code> and <code class="nb">WastedResources</code>. Keep the result in a place with restricted access.</p>
+</section>
+<section id="privacy" aria-labelledby="privacy-title">
+<h2 id="privacy-title">What is in the files</h2>
+<p>The report has the names, IDs, tags, addresses and configuration of your resources, the tenant domain and the account that ran it. Anyone with the folder can read all of it. Treat it as confidential, and do not attach it to a public issue.</p>
+<p>The data is in <code class="nb">assets/data.js</code> and in the <code class="nb">exports</code> folder. The report loads nothing from the internet. Its links to the Azure portal only open when you click them.</p>
+</section>
+<section id="troubleshooting" aria-labelledby="troubleshooting-title">
+<h2 id="troubleshooting-title">Troubleshooting</h2>
+<div class="scroll box"><table class="stack">
+<thead><tr><th scope="col">What you see</th><th scope="col">What to do</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>No enabled subscriptions match the provided filters</code></th><td>Check the tenant with <code class="nb">Get-AzContext</code>, and the options that filter subscriptions</td></tr>
+<tr><th scope="row">A page is empty, or has less than you expect</th><td>Check that the account has Reader on that subscription</td></tr>
+<tr><th scope="row">A warning about collectors at the top of the report</th><td>Run it again with <code class="nb">-Verbose</code> to see the details of each error</td></tr>
+<tr><th scope="row">Azure answers that there are too many requests</th><td>Use a lower <code class="nb">-MaxParallelCollectors</code>, such as 2</td></tr>
+<tr><th scope="row">A module is not found after the installation</th><td>Close PowerShell and open it again. Check that it is PowerShell 7</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="limits" aria-labelledby="limits-title">
+<h2 id="limits-title">Limits</h2>
+<ul>
+<li>It works with the public Azure cloud. Azure Government and Azure in China use other addresses, which are not supported.</li>
+<li>Each finding has the exact count, but lists at most 200 resources.</li>
+<li>Policy remediation reads up to 1,000 resources in each subscription.</li>
+<li>Diagnostic settings are checked for a list of common resource types, not for all of them.</li>
+<li>It is a picture of one moment. It does not compare two reports.</li>
+</ul>
+</section>
+</div>
+</div>
+</div></div>
+</main>
+<footer>
+<div class="in">
+<p>Open source, under the <a href="https://github.com/KutiaIO/azure-estate-report/blob/main/LICENSE">MIT license</a>. By <a href="https://kutia.io/en/">Kutia</a>. Not affiliated with Microsoft.<br>The tool has no telemetry.</p>
+<nav aria-label="Project">
+<a href="https://github.com/KutiaIO/azure-estate-report/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/KutiaIO/azure-estate-report/issues">Report a problem</a>
+<a href="https://github.com/KutiaIO/azure-estate-report/blob/main/SECURITY.md">Security</a>
+<a href="https://github.com/KutiaIO/azure-estate-report/blob/main/CONTRIBUTING.md">Contribute</a>
+</nav>
+</div>
+</footer>
+<script src="js/copy.js" defer></script>
+</body>
+</html>

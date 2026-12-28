@@ -12,7 +12,8 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 . (Join-Path $repoRoot 'Renderer\Assets\Script.ps1')
 . (Join-Path $repoRoot 'Renderer\Dashboard.ps1')
 
-$reportData = New-AerSampleReportData -ModuleVersion '0.1.0'
+$version = (Import-PowerShellDataFile (Join-Path $repoRoot 'AER.psd1')).ModuleVersion
+$reportData = New-AerSampleReportData -ModuleVersion $version
 $index = New-AerReportSite -ReportData $reportData -OutputPath $OutputPath
 
 [pscustomobject]@{

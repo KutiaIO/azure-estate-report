@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script src="js/theme.js"></script>
+<title>Azure Estate Report: your whole Azure estate in one report</title>
+<meta name="description" content="Free, open source PowerShell module that inventories your Azure subscriptions and writes an offline HTML report, with Excel and PDF. Read-only.">
+<link rel="canonical" href="https://kutiaio.github.io/azure-estate-report/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Azure Estate Report: your whole Azure estate in one report">
+<meta property="og:description" content="Free, open source PowerShell module that inventories your Azure subscriptions and writes an offline HTML report, with Excel and PDF. Read-only.">
+<meta property="og:url" content="https://kutiaio.github.io/azure-estate-report/">
+<meta property="og:image" content="https://kutiaio.github.io/azure-estate-report/social.png">
+<meta property="og:image:alt" content="Azure Estate Report: Your whole Azure estate in one report">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/poppins-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/poppins-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<div class="in">
+<a class="logo" href="./"><img src="favicon.svg" alt="" width="32" height="32"><span>Azure Estate Report <small>by Kutia</small></span></a>
+<nav aria-label="Main">
+<a href="report.html">The report</a>
+<a href="guide.html">Guide</a>
+<a href="sample/">Sample</a>
+<a href="https://github.com/KutiaIO/azure-estate-report">GitHub</a>
+</nav>
+<button class="theme" type="button">
+<span class="on-light"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7z"/></svg><span class="sr">Switch to the dark theme</span></span>
+<span class="on-dark"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="3.5"/><path d="M10 2v1.5M10 16.5V18M2 10h1.5M16.5 10H18M4.3 4.3l1.1 1.1M14.6 14.6l1.1 1.1M4.3 15.7l1.1-1.1M14.6 5.4l1.1-1.1"/></svg><span class="sr">Switch to the light theme</span></span>
+</button>
+</div>
+</header>
+<main id="main">
+<div class="hero"><div class="in">
+<div class="words">
+<h1>Your whole Azure estate in&nbsp;one&nbsp;report</h1>
+<p>One PowerShell command reads your subscriptions and writes a report that opens from disk, with Excel and PDF copies.</p>
+<div class="go">
+<a class="btn" href="guide.html#install">Install</a>
+<a class="btn alt" href="sample/">Open the sample report</a>
+</div>
+</div>
+<a class="shot" href="sample/"><img src="img/overview.webp" alt="The overview page of the report: subscriptions, resources by type and region, and Azure Advisor recommendations" width="1440" height="900"><span class="status"><span>Sample report</span><span>Open it</span></span></a>
+<p class="cap" style="margin-top:-18px">Made-up data, from the real tool.</p>
+</div></div>
+
+<section class="band" aria-labelledby="safe">
+<div class="in">
+<h2 id="safe">Safe to run in production</h2>
+<ul class="facts" style="margin-top:28px">
+<li><strong>Read-only</strong>It lists and queries. It never creates, changes or deletes anything in Azure.</li>
+<li><strong>Your access</strong>It uses the session of <code class="nb">Connect-AzAccount</code>. <a href="guide.html#permissions">Reader is enough</a> for most pages.</li>
+<li><strong>Stays with you</strong>No telemetry and no upload. The report is a folder on your machine.</li>
+<li><strong>Opens offline</strong>Plain HTML with the data inside. No server and no database.</li>
+</ul>
+</div>
+</section>
+
+<section class="band mist" aria-labelledby="areas">
+<div class="in">
+<h2 id="areas">33 pages, in nine areas</h2>
+<ul class="rules">
+<li><a href="report.html#assessment"><strong>Assessment</strong><span>Inventory, management groups and Azure Advisor.</span></a></li>
+<li><a href="report.html#compute"><strong>Compute</strong><span>Virtual machines and scale sets, with size, disks and addresses.</span></a></li>
+<li><a href="report.html#databases"><strong>Databases</strong><span>Relational, NoSQL, cache, analytics and table storage.</span></a></li>
+<li><a href="report.html#applications"><strong>Applications</strong><span>App Service, functions, containers, API Management and AKS.</span></a></li>
+<li><a href="report.html#network"><strong>Network</strong><span>Virtual networks, peerings, IP usage and load balancers.</span></a></li>
+<li><a href="report.html#observability"><strong>Observability</strong><span>Diagnostic settings, agents and where the data goes.</span></a></li>
+<li><a href="report.html#policy"><strong>Policy</strong><span>Compliance, exemptions and what can be remediated.</span></a></li>
+<li><a href="report.html#security"><strong>Security</strong><span>Defender for Cloud plans and recommendations.</span></a></li>
+<li><a href="report.html#findings"><strong>Findings</strong><span>Idle resources, security gaps and missing monitoring.</span></a></li>
+</ul>
+</div>
+</section>
+
+<section class="band" aria-labelledby="look">
+<div class="in">
+<h2 id="look">See how things connect</h2>
+<p class="lead">Diagrams have zoom and PNG export. Tables have search, filters by column and a detail row.</p>
+<div class="shots">
+<figure><a class="shot" href="sample/ama-dcr.html"><img src="img/data-collection.webp" alt="Diagram that links machines to data collection rules and to their destinations" width="1440" height="900" loading="lazy"></a><figcaption><strong>From machine to destination.</strong> Which data collection rules each machine uses, and where they send the data.</figcaption></figure>
+<figure><a class="shot" href="sample/vnets.html"><img src="img/vnets.webp" alt="The virtual networks page, with address spaces, subnets and peerings" width="1440" height="900" loading="lazy"></a><figcaption><strong>Virtual networks.</strong> Address spaces, subnets, routes and peerings.</figcaption></figure>
+</div>
+</div>
+</section>
+
+<section class="band mist" aria-labelledby="start">
+<div class="in split">
+<div>
+<h2 id="start">Three commands to the first report</h2>
+<p class="lead">The module is in the PowerShell Gallery. It needs PowerShell 7.1 or later, on Windows, Linux or macOS.</p>
+<p class="lead">No Azure access at hand? Add <code class="nb">-SampleData</code> to try it with made-up data.</p>
+<p style="margin-top:18px"><a href="guide.html">Read the guide</a></p>
+</div>
+<div class="code"><pre tabindex="0"><code>Install-Module AER -Scope CurrentUser
+Connect-AzAccount
+Invoke-AerReport -OpenReport</code></pre></div>
+</div>
+</section>
+
+<section class="band" aria-labelledby="which">
+<div class="in">
+<h2 id="which">Which Azure report do you need?</h2>
+<div style="margin-top:28px">
+<div class="scroll box"><table class="stack">
+<thead><tr><th scope="col">You want to</th><th scope="col">Use</th></tr></thead>
+<tbody>
+<tr><th scope="row">Document or review a whole environment</th><td>Azure Estate Report, this one</td></tr>
+<tr><th scope="row">Audit monitoring in depth, log category by log category</th><td><a href="https://kutiaio.github.io/azure-observability-report/">Azure Observability Report</a></td></tr>
+<tr><th scope="row">Hand over Excel and PDF files</th><td>Azure Estate Report</td></tr>
+<tr><th scope="row">Get the raw data as CSV and JSON</th><td><a href="https://kutiaio.github.io/azure-observability-report/">Azure Observability Report</a></td></tr>
+</tbody>
+</table></div>
+</div>
+</div>
+</section>
+</main>
+<footer>
+<div class="in">
+<p>Open source, under the <a href="https://github.com/KutiaIO/azure-estate-report/blob/main/LICENSE">MIT license</a>. By <a href="https://kutia.io/en/">Kutia</a>. Not affiliated with Microsoft.<br>The tool has no telemetry.</p>
+<nav aria-label="Project">
+<a href="https://github.com/KutiaIO/azure-estate-report/blob/main/CHANGELOG.md">Changelog</a>
+<a href="https://github.com/KutiaIO/azure-estate-report/issues">Report a problem</a>
+<a href="https://github.com/KutiaIO/azure-estate-report/blob/main/SECURITY.md">Security</a>
+<a href="https://github.com/KutiaIO/azure-estate-report/blob/main/CONTRIBUTING.md">Contribute</a>
+</nav>
+</div>
+</footer>
+<script src="js/copy.js" defer></script>
+</body>
+</html>

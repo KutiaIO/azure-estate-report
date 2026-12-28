@@ -19,7 +19,7 @@ function Invoke-AerReport {
     The command is strictly READ-ONLY: it never creates, modifies, or deletes any Azure resource.
     Collection runs in parallel across many independent collectors for speed.
 
-    Requirements: PowerShell 7+, the Az.Accounts and Az.ResourceGraph modules, and an
+    Requirements: PowerShell 7.1+, the Az.Accounts and Az.ResourceGraph modules, and an
     authenticated Azure session (Connect-AzAccount). Minimum RBAC is Reader on the target
     scope; add Monitoring Reader for richer observability data.
 
@@ -32,8 +32,8 @@ function Invoke-AerReport {
     in the current Az context is scanned.
 
 .PARAMETER ExcludeSubscriptionName
-    One or more subscription display names to exclude from the scan. Matching is exact and
-    case-insensitive (wildcards are not supported).
+    Excludes the subscriptions with this text in any part of the display name. Accepts one or
+    more values. Matching is case-insensitive.
 
 .PARAMETER MaxParallelCollectors
     Number of data collectors to run concurrently (1-10). Higher values finish faster but issue
@@ -69,7 +69,7 @@ function Invoke-AerReport {
 .EXAMPLE
     Invoke-AerReport -ExcludeSubscriptionName 'Sandbox','Visual Studio Enterprise' -MaxParallelCollectors 8
 
-    Scans every subscription except the two named ones, using 8 parallel collectors.
+    Scans every subscription except those with one of these texts in the name, using 8 parallel collectors.
 
 .EXAMPLE
     Invoke-AerReport -SampleData -OutputPath .\aer-sample -OpenReport
@@ -92,11 +92,11 @@ function Invoke-AerReport {
 
 .NOTES
     READ-ONLY — no changes are ever made to your Azure environment.
-    Requires PowerShell 7+, Az.Accounts and Az.ResourceGraph, and an authenticated Az session
+    Requires PowerShell 7.1+, Az.Accounts and Az.ResourceGraph, and an authenticated Az session
     (Connect-AzAccount). Author: AER contributors. License: MIT.
 
 .LINK
-    https://github.com/TrimTechBr/azure-state-report
+    https://kutiaio.github.io/azure-estate-report/
 #>
     [CmdletBinding()]
     param(
