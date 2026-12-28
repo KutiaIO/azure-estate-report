@@ -13,6 +13,7 @@ These are examples of what counts as a vulnerability:
 - The tool sends a request that changes something in Azure.
 - A credential, token or secret appears in the report, in an exported file or in the console.
 - Data from Azure, such as the name of a resource, runs as code when the report is opened.
+- A report made with `-Anonymize` has a real name, ID or address.
 - The report or the tool sends data to somewhere other than Azure.
 
 ## What the tool can access
@@ -24,4 +25,4 @@ These are examples of what counts as a vulnerability:
 
 ## Before you share a report
 
-A report has the names, IDs, tags, addresses and configuration of your resources, the tenant domain and the account that ran it. Read it first, share it only with people who may see all of it, and never attach it to a public issue. To show a problem, use `Invoke-AerReport -SampleData`.
+A report has the names, IDs, tags, addresses and configuration of your resources, the tenant domain and the account that ran it. Read it first, share it only with people who may see all of it, and never attach it to a public issue. `-Anonymize` writes a report without the real names, IDs and addresses, but types, regions and counts stay, so read that one too. To show a problem, use `Invoke-AerReport -SampleData`.

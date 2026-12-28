@@ -220,6 +220,7 @@ tbody tr:first-child > * { border-top: 0; }
 .shots figcaption { font-size: .875rem; color: var(--tx2); margin-top: 12px; }
 .shots figcaption strong { color: var(--tx); font-weight: 600; }
 @media (max-width: 700px) { .shots { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) { .top .theme { order: 1; margin-left: auto; } .top nav { order: 2; width: 100%; gap: 0; margin-inline: -7px; } .top nav a { padding: 0 7px; } }
 @media (forced-colors: active) { .shot { border: 1px solid; } }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

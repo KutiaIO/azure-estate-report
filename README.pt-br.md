@@ -6,7 +6,7 @@ O **AER** é um módulo PowerShell 7 que conecta no Azure com as suas credenciai
 
 > 🌐 **English:** veja [README.md](README.md) (versão principal)
 
-**[Site](https://kutiaio.github.io/azure-estate-report/)** · **[Guia](https://kutiaio.github.io/azure-estate-report/guide.html)** · **[Relatório de exemplo](https://kutiaio.github.io/azure-estate-report/sample/)** (em inglês)
+**[Site](https://kutiaio.github.io/azure-estate-report/pt/)** · **[Guia](https://kutiaio.github.io/azure-estate-report/pt/guide.html)** · **[Relatório de exemplo](https://kutiaio.github.io/azure-estate-report/sample/)** (em inglês)
 
 [![PowerShell](https://img.shields.io/badge/PowerShell-7.1%2B-5391FE?logo=powershell&logoColor=white)](https://learn.microsoft.com/powershell/)
 [![Publish PowerShell Gallery](https://github.com/KutiaIO/azure-estate-report/actions/workflows/publish-powershell-gallery.yml/badge.svg)](https://github.com/KutiaIO/azure-estate-report/actions/workflows/publish-powershell-gallery.yml)
@@ -21,14 +21,15 @@ O **AER** é um módulo PowerShell 7 que conecta no Azure com as suas credenciai
 - **100% somente leitura.** O AER nunca cria, altera ou exclui nada no Azure. Seguro para rodar em produção.
 - **Saída totalmente offline.** O relatório é HTML/CSS/JS puro com os dados embutidos — compartilhe a pasta, abra numa máquina isolada, anexe a um chamado.
 - **Exports executivos em XLSX e PDF.** A página inicial inclui botões para baixar um workbook Excel com dashboard rico e um PDF pronto para compartilhamento.
+- **Compare e compartilhe.** Veja o que mudou desde um relatório anterior, ou esconda os nomes reais antes de compartilhar.
 - **Rápido.** Os coletores rodam em paralelo no tenant.
-- **UI moderna e navegável.** Experiência multi-página estilo SPA: menu lateral, tabelas com busca/filtros/redimensionamento, menus sanfona contextuais, gráficos de rosca/barras e diagramas interativos (topologia, peering, VM→DCR→destino) com zoom, arrasto e exportação PNG.
+- **UI moderna e navegável.** Temas claro e escuro. Experiência multi-página estilo SPA: menu lateral, tabelas com busca/filtros/redimensionamento, menus sanfona contextuais, gráficos de rosca/barras e diagramas interativos (topologia, peering, VM→DCR→destino) com zoom, arrasto e exportação PNG.
 
 ## 📊 O que tem no relatório
 
 | Área | Páginas |
 |------|---------|
-| **Assessment** | Visão geral · Inventário de Recursos · Cloud Structure (management groups & subscriptions) · Azure Advisor |
+| **Assessment** | Visão geral · Inventário de Recursos · Cloud Structure (management groups & subscriptions) · Azure Advisor · Mudanças desde um relatório anterior |
 | **Compute** | Virtual Machines · Virtual Machine Scale Sets |
 | **Databases** | Visão geral · Relacionais (incl. SQL em VM) · NoSQL · Cache · Analytics · Table Storage |
 | **Applications** | Visão geral · Web / App Services · Functions & Logic Apps · Containers · API & Integration · AKS |
@@ -71,6 +72,10 @@ Invoke-AerReport -SampleData -OutputPath ./output-test/sample -OpenReport
 | Cloud Structure | Azure Advisor |
 |-----------------|---------------|
 | ![Cloud structure](assets/images/assessment-cloudStructure.png) | ![Azure Advisor](assets/images/assessment-advisor.png) |
+
+| Mudanças |
+|----------|
+| ![Mudanças desde um relatório anterior](assets/images/assessment-changes.png) |
 
 ### Compute
 
@@ -140,7 +145,7 @@ Invoke-AerReport -SampleData -OutputPath ./output-test/sample -OpenReport
 - **RBAC no escopo alvo**:
   - `Reader` — mínimo, para o inventário e a maioria das páginas
   - `Monitoring Reader` — recomendado, para dados de observabilidade mais ricos
-  - Para ler app settings de App Services (cobertura de App Insights) é necessário `Microsoft.Web/sites/config/list/Action` ; com *Reader* simples esse sinal é ignorado sem erro. App settings podem conter segredos: o AER só procura os nomes do Application Insights e não grava nenhuma configuração no relatório ([detalhes](https://kutiaio.github.io/azure-estate-report/guide.html#permissions)).
+  - Para ler app settings de App Services (cobertura de App Insights) é necessário `Microsoft.Web/sites/config/list/Action` ; com *Reader* simples esse sinal é ignorado sem erro. App settings podem conter segredos: o AER só procura os nomes do Application Insights e não grava nenhuma configuração no relatório ([detalhes](https://kutiaio.github.io/azure-estate-report/pt/guide.html#permissions)).
 
 ## 📦 Instalação
 
@@ -171,7 +176,7 @@ Invoke-AerReport -SampleData -OutputPath .\aer-sample -OpenReport
 ```
 
 ```
-  AER · Azure Estate Report v0.1.6
+  AER · Azure Estate Report v0.1.7
   ──────────────────────────────────────────────
   ▶ Resolving Azure context…
   ✓ Signed in as voce@contoso.com  tenant: contoso.onmicrosoft.com
@@ -207,6 +212,16 @@ Invoke-AerReport -SubscriptionId '00000000-0000-0000-0000-000000000000','1111...
 # Excluir subscriptions por nome, com mais paralelismo
 Invoke-AerReport -ExcludeSubscriptionName 'Sandbox','Lab' -MaxParallelCollectors 8
 
+# Mostrar o que mudou desde um relatório anterior
+Invoke-AerReport -OutputPath .\relatorio-junho -CompareWith .\relatorio-maio
+
+# Relatório sem nomes, IDs e endereços reais
+Invoke-AerReport -OutputPath .\relatorio-sem-nomes -Anonymize
+
+# Azure Government (AzureChinaCloud para o Azure na China)
+Connect-AzAccount -Environment AzureUSGovernment
+Invoke-AerReport
+
 # Gerar um relatório de demo/layout com dados fake embutidos
 Invoke-AerReport -SampleData -OutputPath .\aer-sample -OpenReport
 
@@ -223,6 +238,8 @@ $r.Resources; $r.IndexHtml; $r.ExcelWorkbook; $r.PdfReport
 | `-SubscriptionId` | string[] | *(todas)* | Um ou mais IDs de subscription a incluir. |
 | `-ExcludeSubscriptionName` | string[] | *(nenhuma)* | Exclui as subscriptions que têm este texto em qualquer parte do nome (sem distinção de maiúsculas). |
 | `-MaxParallelCollectors` | int (1–10) | `4` | Quantos coletores rodam em paralelo. |
+| `-CompareWith` | string | *(nenhuma)* | Pasta de um relatório anterior. A página Changes mostra o que foi adicionado, removido ou alterado desde então. |
+| `-Anonymize` | switch | off | Troca nomes, IDs e endereços por rótulos como `resource-12`. [Confira o resultado](https://kutiaio.github.io/azure-estate-report/pt/guide.html#share) antes de compartilhar. |
 | `-SampleData` | switch | off | Gera um relatório rico com dados fake sem conectar no Azure. Útil para screenshots, demos e validação de layout. |
 | `-OpenReport` | switch | off | Abre o relatório no navegador ao terminar. |
 | `-PassThru` | switch | off | Retorna um objeto de sumário (caminhos, contagens, duração). |
@@ -249,12 +266,15 @@ Get-Help Invoke-AerReport -Examples
 AER.psd1 / AER.psm1          Manifest + loader do módulo (faz dot-source de tudo)
 Public/Invoke-AERReport.ps1  Orquestrador (contexto → coleta paralela → render)
 Core/ResourceGraph.ps1       Helper de query ARG, expansor de linhas columnar-safe, batch ARM, agregadores
+Core/Compare.ps1             O que mudou entre dois relatórios
+Core/Anonymize.ps1           Rótulos no lugar de nomes, IDs e endereços
 Collectors/*.ps1             Uma função Get-Aer* por domínio → retorna um objeto simples
 Renderer/
   Dashboard.ps1              Registro de páginas, menu lateral, scaffolds HTML por página, shell do documento
   Export.ps1                 Geração offline de XLSX/PDF e helpers OpenXML/PDF nativos
   Assets/Script.ps1          O app vanilla-JS (IIFE única) — tabelas, gráficos, diagramas
-  Assets/Style.ps1           A folha de estilos
+  Assets/Icons.ps1           Os ícones (Lucide)
+  Assets/Style.ps1           A folha de estilos, com os temas claro e escuro
 ```
 
 O fluxo: os **coletores** consultam o Azure e retornam objetos PowerShell → o orquestrador serializa em `window.AerData` → o **renderer** emite um HTML por página mais os `assets/` compartilhados (style.css, app.js, data.js) → o exportador cria `exports/aer-report.xlsx` e `exports/aer-report.pdf`. O JS lê o `AerData` e monta a UI no cliente.
@@ -319,4 +339,4 @@ Invoke-AerReport -OutputPath ./output-test   # ./output-test está no .gitignore
 
 MIT. Veja [LICENSE](LICENSE). Por [Kutia](https://kutia.io/). Sem afiliação com a Microsoft.
 
-Para ir mais fundo no monitoramento, categoria por categoria de log, veja o [Azure Observability Report](https://kutiaio.github.io/azure-observability-report/).
+Para ir mais fundo no monitoramento, categoria por categoria de log, veja o [Azure Observability Report](https://kutiaio.github.io/azure-observability-report/pt/).

@@ -8,6 +8,9 @@
 <title>Azure Estate Report: your whole Azure estate in one report</title>
 <meta name="description" content="Free, open source PowerShell module that inventories your Azure subscriptions and writes an offline HTML report, with Excel and PDF. Read-only.">
 <link rel="canonical" href="https://kutiaio.github.io/azure-estate-report/">
+<link rel="alternate" hreflang="en" href="https://kutiaio.github.io/azure-estate-report/">
+<link rel="alternate" hreflang="pt-BR" href="https://kutiaio.github.io/azure-estate-report/pt/">
+<link rel="alternate" hreflang="x-default" href="https://kutiaio.github.io/azure-estate-report/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Azure Estate Report: your whole Azure estate in one report">
 <meta property="og:description" content="Free, open source PowerShell module that inventories your Azure subscriptions and writes an offline HTML report, with Excel and PDF. Read-only.">
@@ -30,6 +33,7 @@
 <a href="guide.html">Guide</a>
 <a href="sample/">Sample</a>
 <a href="https://github.com/KutiaIO/azure-estate-report">GitHub</a>
+<a href="pt/" lang="pt-BR" hreflang="pt-BR">Português</a>
 </nav>
 <button class="theme" type="button">
 <span class="on-light"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7z"/></svg><span class="sr">Switch to the dark theme</span></span>
@@ -65,9 +69,9 @@
 
 <section class="band mist" aria-labelledby="areas">
 <div class="in">
-<h2 id="areas">33 pages, in nine areas</h2>
+<h2 id="areas">34 pages, in nine areas</h2>
 <ul class="rules">
-<li><a href="report.html#assessment"><strong>Assessment</strong><span>Inventory, management groups and Azure Advisor.</span></a></li>
+<li><a href="report.html#assessment"><strong>Assessment</strong><span>Inventory, management groups, Azure Advisor and what changed.</span></a></li>
 <li><a href="report.html#compute"><strong>Compute</strong><span>Virtual machines and scale sets, with size, disks and addresses.</span></a></li>
 <li><a href="report.html#databases"><strong>Databases</strong><span>Relational, NoSQL, cache, analytics and table storage.</span></a></li>
 <li><a href="report.html#applications"><strong>Applications</strong><span>App Service, functions, containers, API Management and AKS.</span></a></li>
@@ -83,7 +87,7 @@
 <section class="band" aria-labelledby="look">
 <div class="in">
 <h2 id="look">See how things connect</h2>
-<p class="lead">Diagrams have zoom and PNG export. Tables have search, filters by column and a detail row.</p>
+<p class="lead">Diagrams have zoom and PNG export. Tables have search, filters by column and a detail row. The report has a light and a dark theme.</p>
 <div class="shots">
 <figure><a class="shot" href="sample/ama-dcr.html"><img src="img/data-collection.webp" alt="Diagram that links machines to data collection rules and to their destinations" width="1440" height="900" loading="lazy"></a><figcaption><strong>From machine to destination.</strong> Which data collection rules each machine uses, and where they send the data.</figcaption></figure>
 <figure><a class="shot" href="sample/vnets.html"><img src="img/vnets.webp" alt="The virtual networks page, with address spaces, subnets and peerings" width="1440" height="900" loading="lazy"></a><figcaption><strong>Virtual networks.</strong> Address spaces, subnets, routes and peerings.</figcaption></figure>
@@ -134,5 +138,6 @@ Invoke-AerReport -OpenReport</code></pre></div>
 </div>
 </footer>
 <script src="js/copy.js" defer></script>
+<script src="js/analytics.js" defer></script>
 </body>
 </html>

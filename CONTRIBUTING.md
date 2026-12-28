@@ -24,7 +24,7 @@ You need PowerShell 7.1 or later.
 git clone https://github.com/KutiaIO/azure-estate-report.git
 cd azure-estate-report
 Install-Module Az.Accounts, Az.ResourceGraph -Scope CurrentUser
-Install-Module Pester -MinimumVersion 5.0 -Scope CurrentUser
+Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser
 Import-Module ./AER.psd1 -Force
 Invoke-AerReport -SampleData -OutputPath ./output-test/sample -OpenReport
 ```
@@ -36,13 +36,16 @@ The [README](README.md#-architecture) explains how the code is organized, how to
 ## Test
 
 ```powershell
-Import-Module Az.Accounts, Az.ResourceGraph
 Invoke-Pester ./tests
 ```
 
-The tests do not connect to Azure. Five of them describe older behavior and fail today: three in `ResourceGraph.Tests.ps1` and two in `Security.Tests.ps1`. A change must not add others.
+The tests do not connect to Azure and do not need the Az modules. They also run on every pull request, on Linux and Windows.
 
 Generate the sample report too, and look at the pages that you changed. When you add a page, add made-up data for it in `Core/SampleData.ps1`. Test data must not have names, addresses or IDs from a real environment.
+
+When a collector returns a new property, `-Anonymize` hides its text. If the text comes from Azure and identifies nobody, such as a size or a state, add the property to a list in `Core/Anonymize.ps1`.
+
+The icons are in `Renderer/Assets/Icons.ps1` and the colors in `Renderer/Assets/Style.ps1`. Use a color from the variables at the top of that file, so that both themes work.
 
 ## Pull requests
 

@@ -21,14 +21,15 @@
 - **100% read-only.** AER never creates, changes, or deletes anything in Azure. Safe to run in production.
 - **Fully offline output.** The report is plain HTML/CSS/JS with the data embedded — share the folder, open it on an air-gapped machine, attach it to a ticket.
 - **Executive XLSX and PDF exports.** The home page includes buttons to download a rich Excel workbook and a share-ready PDF report.
+- **Compare and share.** See what changed since an earlier report, or hide the real names before you share one.
 - **Fast.** Collectors run in parallel across the tenant.
-- **Modern, navigable UI.** A multi-page SPA-like experience: sidebar navigation, searchable/filterable/resizable tables, contextual accordions, donut/bar charts, and interactive diagrams (topology, peering, VM→DCR→destination) with zoom, pan and PNG export.
+- **Modern, navigable UI.** Light and dark themes. A multi-page SPA-like experience: sidebar navigation, searchable/filterable/resizable tables, contextual accordions, donut/bar charts, and interactive diagrams (topology, peering, VM→DCR→destination) with zoom, pan and PNG export.
 
 ## 📊 What's in the report
 
 | Area | Pages |
 |------|-------|
-| **Assessment** | Overview · Resource Inventory · Cloud Structure (management groups & subscriptions) · Azure Advisor |
+| **Assessment** | Overview · Resource Inventory · Cloud Structure (management groups & subscriptions) · Azure Advisor · Changes since an earlier report |
 | **Compute** | Virtual Machines · Virtual Machine Scale Sets |
 | **Databases** | Overview · Relational (incl. SQL-on-VM) · NoSQL · Cache · Analytics · Table Storage |
 | **Applications** | Overview · Web / App Services · Functions & Logic Apps · Containers · API & Integration · AKS |
@@ -71,6 +72,10 @@ Invoke-AerReport -SampleData -OutputPath ./output-test/sample -OpenReport
 | Cloud Structure | Azure Advisor |
 |-----------------|---------------|
 | ![Cloud structure](assets/images/assessment-cloudStructure.png) | ![Azure Advisor](assets/images/assessment-advisor.png) |
+
+| Changes |
+|---------|
+| ![Changes since an earlier report](assets/images/assessment-changes.png) |
 
 ### Compute
 
@@ -171,7 +176,7 @@ Invoke-AerReport -SampleData -OutputPath .\aer-sample -OpenReport
 ```
 
 ```
-  AER · Azure Estate Report v0.1.6
+  AER · Azure Estate Report v0.1.7
   ──────────────────────────────────────────────
   ▶ Resolving Azure context…
   ✓ Signed in as you@contoso.com  tenant: contoso.onmicrosoft.com
@@ -207,6 +212,16 @@ Invoke-AerReport -SubscriptionId '00000000-0000-0000-0000-000000000000','1111...
 # Exclude subscriptions by name, with more parallelism
 Invoke-AerReport -ExcludeSubscriptionName 'Sandbox','Lab' -MaxParallelCollectors 8
 
+# Show what changed since an earlier report
+Invoke-AerReport -OutputPath .\report-june -CompareWith .\report-may
+
+# A report without real names, IDs or addresses
+Invoke-AerReport -OutputPath .\report-to-share -Anonymize
+
+# Azure Government (AzureChinaCloud for Azure in China)
+Connect-AzAccount -Environment AzureUSGovernment
+Invoke-AerReport
+
 # Generate a layout/demo report with built-in sample data
 Invoke-AerReport -SampleData -OutputPath .\aer-sample -OpenReport
 
@@ -223,6 +238,8 @@ $r.Resources; $r.IndexHtml; $r.ExcelWorkbook; $r.PdfReport
 | `-SubscriptionId` | string[] | *(all)* | One or more subscription IDs to include. |
 | `-ExcludeSubscriptionName` | string[] | *(none)* | Exclude subscriptions with this text in any part of the name (case-insensitive). |
 | `-MaxParallelCollectors` | int (1–10) | `4` | Number of collectors to run concurrently. |
+| `-CompareWith` | string | *(none)* | Folder of an earlier report. The Changes page shows what was added, removed or changed since then. |
+| `-Anonymize` | switch | off | Replace names, IDs and addresses with labels such as `resource-12`. [Review the result](https://kutiaio.github.io/azure-estate-report/guide.html#share) before you share it. |
 | `-SampleData` | switch | off | Generate a rich fake-data report without connecting to Azure. Useful for screenshots, demos and layout validation. |
 | `-OpenReport` | switch | off | Open the report in the browser when finished. |
 | `-PassThru` | switch | off | Return a summary object (paths, counts, duration). |
@@ -249,12 +266,15 @@ Get-Help Invoke-AerReport -Examples
 AER.psd1 / AER.psm1          Module manifest + loader (dot-sources everything)
 Public/Invoke-AERReport.ps1  Orchestrator (context → parallel collection → render)
 Core/ResourceGraph.ps1       ARG query helper, columnar-safe row expander, ARM batch, aggregators
+Core/Compare.ps1             What changed between two reports
+Core/Anonymize.ps1           Labels in place of names, IDs and addresses
 Collectors/*.ps1             One Get-Aer* function per domain → returns a plain object
 Renderer/
   Dashboard.ps1              Page registry, sidebar nav, per-page HTML scaffolds, document shell
   Export.ps1                 Offline XLSX/PDF generation and native OpenXML/PDF helpers
   Assets/Script.ps1          The single-IIFE vanilla-JS app (tables, charts, diagrams)
-  Assets/Style.ps1           The stylesheet
+  Assets/Style.ps1           The stylesheet, with the light and dark themes
+  Assets/Icons.ps1           The icons (Lucide)
 ```
 
 The flow: **collectors** query Azure and return PowerShell objects → the orchestrator serializes them into `window.AerData` → the **renderer** emits one HTML file per page plus shared `assets/` (style.css, app.js, data.js) → the exporter creates `exports/aer-report.xlsx` and `exports/aer-report.pdf`. The JS reads `AerData` and builds the UI on the client.

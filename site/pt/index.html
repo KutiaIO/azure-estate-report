@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script src="../js/theme.js"></script>
+<title>Azure Estate Report: todo o seu ambiente Azure em um relatório</title>
+<meta name="description" content="Módulo PowerShell gratuito e de código aberto que faz o inventário das suas assinaturas do Azure e gera um relatório HTML offline, com Excel e PDF. Só lê.">
+<link rel="canonical" href="https://kutiaio.github.io/azure-estate-report/pt/">
+<link rel="alternate" hreflang="en" href="https://kutiaio.github.io/azure-estate-report/">
+<link rel="alternate" hreflang="pt-BR" href="https://kutiaio.github.io/azure-estate-report/pt/">
+<link rel="alternate" hreflang="x-default" href="https://kutiaio.github.io/azure-estate-report/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Azure Estate Report: todo o seu ambiente Azure em um relatório">
+<meta property="og:description" content="Módulo PowerShell gratuito e de código aberto que faz o inventário das suas assinaturas do Azure e gera um relatório HTML offline, com Excel e PDF. Só lê.">
+<meta property="og:url" content="https://kutiaio.github.io/azure-estate-report/pt/">
+<meta property="og:image" content="https://kutiaio.github.io/azure-estate-report/social.png">
+<meta property="og:image:alt" content="Azure Estate Report: Your whole Azure estate in one report">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../fonts/poppins-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/poppins-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Ir para o conteúdo</a>
+<header class="top">
+<div class="in">
+<a class="logo" href="./"><img src="../favicon.svg" alt="" width="32" height="32"><span>Azure Estate Report <small>da Kutia</small></span></a>
+<nav aria-label="Principal">
+<a href="report.html">O relatório</a>
+<a href="guide.html">Guia</a>
+<a href="../sample/">Exemplo</a>
+<a href="https://github.com/KutiaIO/azure-estate-report">GitHub</a>
+<a href="../" lang="en" hreflang="en">English</a>
+</nav>
+<button class="theme" type="button">
+<span class="on-light"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7z"/></svg><span class="sr">Mudar para o tema escuro</span></span>
+<span class="on-dark"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="3.5"/><path d="M10 2v1.5M10 16.5V18M2 10h1.5M16.5 10H18M4.3 4.3l1.1 1.1M14.6 14.6l1.1 1.1M4.3 15.7l1.1-1.1M14.6 5.4l1.1-1.1"/></svg><span class="sr">Mudar para o tema claro</span></span>
+</button>
+</div>
+</header>
+<main id="main">
+<div class="hero"><div class="in">
+<div class="words">
+<h1>Todo o seu ambiente Azure em&nbsp;um&nbsp;relatório</h1>
+<p>Um comando do PowerShell lê as suas assinaturas e gera um relatório que abre direto do disco, com cópias em Excel e PDF.</p>
+<div class="go">
+<a class="btn" href="guide.html#install">Instalar</a>
+<a class="btn alt" href="../sample/">Abrir o relatório de exemplo</a>
+</div>
+</div>
+<a class="shot" href="../sample/"><img src="../img/overview.webp" alt="A página inicial do relatório: assinaturas, recursos por tipo e região, e recomendações do Azure Advisor" width="1440" height="900"><span class="status"><span>Relatório de exemplo</span><span>Abrir</span></span></a>
+<p class="cap" style="margin-top:-18px">Dados inventados, gerados pela ferramenta real.</p>
+</div></div>
+
+<section class="band" aria-labelledby="safe">
+<div class="in">
+<h2 id="safe">Seguro para usar em produção</h2>
+<ul class="facts" style="margin-top:28px">
+<li><strong>Só leitura</strong>Ele lista e consulta. Nunca cria, altera ou apaga nada no Azure.</li>
+<li><strong>O seu acesso</strong>Usa a sessão do <code class="nb">Connect-AzAccount</code>. <a href="guide.html#permissions">Reader basta</a> para a maioria das páginas.</li>
+<li><strong>Fica com você</strong>Sem telemetria e sem envio de dados. O relatório é uma pasta no seu computador.</li>
+<li><strong>Abre offline</strong>HTML simples, com os dados dentro. Sem servidor e sem banco de dados.</li>
+</ul>
+</div>
+</section>
+
+<section class="band mist" aria-labelledby="areas">
+<div class="in">
+<h2 id="areas">34 páginas, em nove áreas</h2>
+<ul class="rules">
+<li><a href="report.html#assessment"><strong>Visão geral</strong><span>Inventário, grupos de gerenciamento, Azure Advisor e o que mudou.</span></a></li>
+<li><a href="report.html#compute"><strong>Computação</strong><span>Máquinas virtuais e scale sets, com tamanho, discos e endereços.</span></a></li>
+<li><a href="report.html#databases"><strong>Bancos de dados</strong><span>Relacionais, NoSQL, cache, análise e tabelas.</span></a></li>
+<li><a href="report.html#applications"><strong>Aplicações</strong><span>App Service, funções, contêineres, API Management e AKS.</span></a></li>
+<li><a href="report.html#network"><strong>Rede</strong><span>Redes virtuais, peerings, uso de IPs e balanceadores.</span></a></li>
+<li><a href="report.html#observability"><strong>Observabilidade</strong><span>Configurações de diagnóstico, agentes e o destino dos dados.</span></a></li>
+<li><a href="report.html#policy"><strong>Política</strong><span>Conformidade, exceções e o que pode ser corrigido.</span></a></li>
+<li><a href="report.html#security"><strong>Segurança</strong><span>Planos e recomendações do Defender for Cloud.</span></a></li>
+<li><a href="report.html#findings"><strong>Achados</strong><span>Recursos sem uso, falhas de segurança e falta de monitoramento.</span></a></li>
+</ul>
+</div>
+</section>
+
+<section class="band" aria-labelledby="look">
+<div class="in">
+<h2 id="look">Veja como tudo se conecta</h2>
+<p class="lead">Os diagramas têm zoom e podem ser salvos em PNG. As tabelas têm busca, filtros por coluna e detalhes em cada linha. O relatório tem tema claro e escuro, e o texto dele é em inglês.</p>
+<div class="shots">
+<figure><a class="shot" href="../sample/ama-dcr.html"><img src="../img/data-collection.webp" alt="Diagrama que liga as máquinas às regras de coleta de dados e aos destinos" width="1440" height="900" loading="lazy"></a><figcaption><strong>Da máquina ao destino.</strong> Quais regras de coleta cada máquina usa, e para onde elas enviam os dados.</figcaption></figure>
+<figure><a class="shot" href="../sample/vnets.html"><img src="../img/vnets.webp" alt="A página de redes virtuais, com endereços, sub-redes e peerings" width="1440" height="900" loading="lazy"></a><figcaption><strong>Redes virtuais.</strong> Endereços, sub-redes, rotas e peerings.</figcaption></figure>
+</div>
+</div>
+</section>
+
+<section class="band mist" aria-labelledby="start">
+<div class="in split">
+<div>
+<h2 id="start">Três comandos até o primeiro relatório</h2>
+<p class="lead">O módulo está na PowerShell Gallery. Precisa do PowerShell 7.1 ou mais novo, no Windows, Linux ou macOS.</p>
+<p class="lead">Sem acesso ao Azure agora? Use <code class="nb">-SampleData</code> para testar com dados inventados.</p>
+<p style="margin-top:18px"><a href="guide.html">Ler o guia</a></p>
+</div>
+<div class="code"><pre tabindex="0"><code>Install-Module AER -Scope CurrentUser
+Connect-AzAccount
+Invoke-AerReport -OpenReport</code></pre></div>
+</div>
+</section>
+
+<section class="band" aria-labelledby="which">
+<div class="in">
+<h2 id="which">De qual relatório do Azure você precisa?</h2>
+<div style="margin-top:28px">
+<div class="scroll box"><table class="stack">
+<thead><tr><th scope="col">Você quer</th><th scope="col">Use</th></tr></thead>
+<tbody>
+<tr><th scope="row">Documentar ou revisar um ambiente inteiro</th><td>Azure Estate Report, este aqui</td></tr>
+<tr><th scope="row">Auditar o monitoramento a fundo, categoria por categoria de log</th><td><a href="https://kutiaio.github.io/azure-observability-report/pt/">Azure Observability Report</a></td></tr>
+<tr><th scope="row">Entregar arquivos em Excel e PDF</th><td>Azure Estate Report</td></tr>
+<tr><th scope="row">Ter os dados brutos em CSV e JSON</th><td><a href="https://kutiaio.github.io/azure-observability-report/pt/">Azure Observability Report</a></td></tr>
+</tbody>
+</table></div>
+</div>
+</div>
+</section>
+</main>
+<footer>
+<div class="in">
+<p>Código aberto, com a <a href="https://github.com/KutiaIO/azure-estate-report/blob/main/LICENSE">licença MIT</a>. Da <a href="https://kutia.io/">Kutia</a>. Sem vínculo com a Microsoft.<br>A ferramenta não tem telemetria.</p>
+<nav aria-label="Projeto">
+<a href="https://github.com/KutiaIO/azure-estate-report/blob/main/CHANGELOG.md">Versões</a>
+<a href="https://github.com/KutiaIO/azure-estate-report/issues">Relatar um problema</a>
+<a href="https://github.com/KutiaIO/azure-estate-report/blob/main/SECURITY.md">Segurança</a>
+<a href="https://github.com/KutiaIO/azure-estate-report/blob/main/CONTRIBUTING.md">Contribuir</a>
+</nav>
+</div>
+</footer>
+<script src="../js/copy.js" defer></script>
+<script src="../js/analytics.js" defer></script>
+</body>
+</html>
