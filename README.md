@@ -6,7 +6,7 @@
 
 > 🌐 **Português:** see [README.pt-br.md](README.pt-br.md)
 
-**[Website](https://kutiaio.github.io/azure-estate-report/)** · **[Guide](https://kutiaio.github.io/azure-estate-report/guide.html)** · **[Sample report](https://kutiaio.github.io/azure-estate-report/sample/)**
+**[Website](https://kutia.io/azure-estate-report/)** · **[Guide](https://kutia.io/azure-estate-report/guide.html)** · **[Sample report](https://kutia.io/azure-estate-report/sample/)**
 
 [![PowerShell](https://img.shields.io/badge/PowerShell-7.1%2B-5391FE?logo=powershell&logoColor=white)](https://learn.microsoft.com/powershell/)
 [![Publish PowerShell Gallery](https://github.com/KutiaIO/azure-estate-report/actions/workflows/publish-powershell-gallery.yml/badge.svg)](https://github.com/KutiaIO/azure-estate-report/actions/workflows/publish-powershell-gallery.yml)
@@ -162,8 +162,12 @@ Invoke-AerReport -SampleData -OutputPath ./output-test/sample -OpenReport
 - **Azure RBAC** on the target scope:
   - `Reader` — minimum, for inventory and most pages
   - `Monitoring Reader` — recommended, for richer observability data
+<<<<<<< HEAD
   - `Cost Management Reader` — for the cost and the savings. *Reader* also works in most agreements, when the billing owner lets users see the charges. Without access, the pages say that the cost was not read
   - To read App Service settings (App Insights coverage) the identity needs `Microsoft.Web/sites/config/list/Action` ; with plain *Reader* that signal is skipped gracefully. App settings can hold secrets: AER only checks for the Application Insights names and writes no setting to the report ([details](https://kutiaio.github.io/azure-estate-report/guide.html#permissions)).
+=======
+  - To read App Service settings (App Insights coverage) the identity needs `Microsoft.Web/sites/config/list/Action` ; with plain *Reader* that signal is skipped gracefully. App settings can hold secrets: AER only checks for the Application Insights names and writes no setting to the report ([details](https://kutia.io/azure-estate-report/guide.html#permissions)).
+>>>>>>> 2845c5848d0bb974284d8f723cbf187bc03651ab
 
 ## 📦 Installation
 
@@ -262,11 +266,16 @@ $r.Resources; $r.Score; $r.MonthlyCost; $r.MonthlySavings; $r.IndexHtml; $r.Exce
 | `-SubscriptionId` | string[] | *(all)* | One or more subscription IDs to include. |
 | `-ExcludeSubscriptionName` | string[] | *(none)* | Exclude subscriptions with this text in any part of the name (case-insensitive). |
 | `-MaxParallelCollectors` | int (1–10) | `4` | Number of collectors to run concurrently. |
+<<<<<<< HEAD
 | `-CompareWith` | string | *(none)* | Folder of an earlier report. The Changes page shows what was added, removed or changed since then, and the score keeps its history. |
 | `-TagRules` | string | *(none)* | JSON file with the tags that every resource must have. See [Tag rules](#tag-rules). |
 | `-Currency` | `Billing`, `USD` | `Billing` | Currency of the cost. With subscriptions billed in more than one currency, the report uses dollars. |
 | `-Language` | `en`, `pt-BR` | `en` | Language of the pages, the workbook and the PDF. The text that Azure writes, such as Advisor recommendations, stays in English. |
 | `-Anonymize` | switch | off | Replace names, IDs and addresses with labels such as `resource-12`. [Review the result](https://kutiaio.github.io/azure-estate-report/guide.html#share) before you share it. |
+=======
+| `-CompareWith` | string | *(none)* | Folder of an earlier report. The Changes page shows what was added, removed or changed since then. |
+| `-Anonymize` | switch | off | Replace names, IDs and addresses with labels such as `resource-12`. [Review the result](https://kutia.io/azure-estate-report/guide.html#share) before you share it. |
+>>>>>>> 2845c5848d0bb974284d8f723cbf187bc03651ab
 | `-SampleData` | switch | off | Generate a rich fake-data report without connecting to Azure. Useful for screenshots, demos and layout validation. |
 | `-OpenReport` | switch | off | Open the report in the browser when finished. |
 | `-PassThru` | switch | off | Return a summary object (paths, counts, duration). |
@@ -398,4 +407,4 @@ Invoke-AerReport -OutputPath ./output-test   # ./output-test is git-ignored
 
 MIT. See [LICENSE](LICENSE). By [Kutia](https://kutia.io/en/). Not affiliated with Microsoft.
 
-For a deeper look at monitoring, log category by log category, see the [Azure Observability Report](https://kutiaio.github.io/azure-observability-report/).
+For a deeper look at monitoring, log category by log category, see the [Azure Observability Report](https://kutia.io/azure-observability-report/).

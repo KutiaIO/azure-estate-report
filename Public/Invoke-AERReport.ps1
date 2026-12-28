@@ -135,7 +135,7 @@ function Invoke-AerReport {
     (Connect-AzAccount). Author: AER contributors. License: MIT.
 
 .LINK
-    https://kutiaio.github.io/azure-estate-report/
+    https://kutia.io/azure-estate-report/
 #>
     [CmdletBinding()]
     param(

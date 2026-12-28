@@ -2,6 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a minor version can change options and pages.
 
+<<<<<<< HEAD
 ## v0.2.0 - 2026-12-28
 
 New:
@@ -31,6 +32,11 @@ Fixed:
 - The slices of the donut charts are exact. Before, small ones disappeared.
 - A control character or a very long text no longer makes Excel refuse the file.
 - The number of the first menu item no longer changes in place of the page's own badge.
+=======
+## Unreleased
+
+- The website moved to [kutia.io/azure-estate-report](https://kutia.io/azure-estate-report/). The old addresses redirect to it.
+>>>>>>> 2845c5848d0bb974284d8f723cbf187bc03651ab
 
 ## v0.1.7
 
@@ -48,7 +54,7 @@ Fixed:
 
 Other changes:
 
-- The project is now part of [Kutia](https://kutia.io/en/). It has a [website](https://kutiaio.github.io/azure-estate-report/) with a guide and a sample report.
+- The project is now part of [Kutia](https://kutia.io/en/). It has a [website](https://kutia.io/azure-estate-report/) with a guide and a sample report.
 - The module asks for PowerShell 7.1, because the code does not run on 7.0.
 - The tests cover the current behavior and run on every pull request.
 - The help of `-ExcludeSubscriptionName` says what it does: it matches any part of the name.

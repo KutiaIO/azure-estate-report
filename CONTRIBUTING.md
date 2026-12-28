@@ -53,7 +53,7 @@ The icons are in `Renderer/Assets/Icons.ps1` and the colors in `Renderer/Assets/
 - Keep each pull request to one change, and say how you tested it.
 - Write code, commits and documentation in English. `README.pt-br.md` is the translation of `README.md`, so change both.
 - Add a line under "Unreleased" in [CHANGELOG.md](CHANGELOG.md) when users will notice the change.
-- If you change an option, a permission or a page, update the website in `site/`. It is plain HTML, and a push to `main` publishes it.
+- If you change an option, a permission or a page, say so in the pull request. The [guide](https://kutia.io/azure-estate-report/guide.html) is part of the Kutia website, and a maintainer updates it with the release.
 
 Contributions are under the [MIT](LICENSE) license.
 
