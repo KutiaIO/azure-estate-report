@@ -21,6 +21,8 @@
 - **100% read-only.** AER never creates, changes, or deletes anything in Azure. Safe to run in production.
 - **Real cost.** What Azure billed in the last 30 days by subscription, service and resource, and how much each cost finding can save, in your billing currency or in dollars.
 - **Well-Architected score.** A score from 0 to 100 for each pillar, and its evolution from report to report.
+- **Every detail in one click.** Select a row to open a panel with the properties, cost, backup, findings and connected resources of the item.
+- **Topology.** Networks, load balancers and resource groups in diagrams that export to PNG, SVG and draw.io.
 - **A command for each finding.** The Azure CLI command that fixes it, ready to copy, with its risk. AER runs none of them.
 - **Your tag rules.** Define the tags that every resource must have, and see which ones do not follow them.
 - **English and Portuguese.** The pages, the workbook and the PDF in the language you choose.
@@ -34,17 +36,17 @@
 
 | Area | Pages |
 |------|-------|
-| **Assessment** | Overview · Resource Inventory · Well-Architected Score · Cloud Structure (management groups & subscriptions) · Azure Advisor · Cost by Subscription · Changes since an earlier report |
-| **Compute** | Virtual Machines · Virtual Machine Scale Sets |
+| **Assessment** | Overview · Resource Inventory · Well-Architected Score · Cloud Structure (management groups & subscriptions) · Azure Advisor · Cost by Subscription · Changes since an earlier report · All Services (about 100 types, with their properties) · Service Health (events, retirements, support requests) |
+| **Compute** | Virtual Machines · Virtual Machine Scale Sets · Backup · Capacity & Reservations |
 | **Databases** | Overview · Relational (incl. SQL-on-VM) · NoSQL · Cache · Analytics · Table Storage |
 | **Applications** | Overview · Web / App Services · Functions & Logic Apps · Containers · API & Integration · AKS |
-| **Network** | Overview (IP utilization, DNS, balancers) · Virtual Networks (subnets, UDRs, peering diagram) · Load Balancers |
+| **Network** | Overview (IP utilization, DNS, balancers) · Topology (networks, load balancers, resource groups) · Virtual Networks (subnets, UDRs, peering diagram) · Load Balancers |
 | **Observability** | Coverage Overview · Diagnostic Settings · AMA & Data Collection (VM→DCR→destination diagram) · Inventory (Log Analytics / App Insights) |
 | **Policy** | Overview (compliance, assignments by effect) · Exemptions · Remediation · Tag Compliance |
 | **Security** | Defender for Cloud Overview (plan coverage) · Recommendations |
 | **Findings** | Cost optimization (with the saving) · Observability recommendations · General (security/config gaps) — each finding with the command that fixes it |
 
-Every data table supports global search, per-column multi-select filters, column show/hide (persisted), column resize, pagination and an expandable detail accordion.
+Every data table supports global search, per-column multi-select filters, column show/hide (persisted), column resize, pagination, a side panel with the details of the item and an expandable detail accordion.
 
 ### XLSX and PDF exports
 
@@ -52,7 +54,7 @@ In addition to the offline HTML site, every run creates an `exports/` folder ins
 
 | File | Contents |
 |------|----------|
-| `exports/aer-report.xlsx` | Excel workbook with a first **Dashboard** sheet, executive KPIs, estate distribution, compute panels, operational signals, and executive/technical tabs for score, cost, inventory, findings, fix commands, tags, Advisor, Defender, Policy, data services, applications and collection errors. |
+| `exports/aer-report.xlsx` | Excel workbook with a first **Dashboard** sheet, executive KPIs, estate distribution, compute panels, operational signals, and executive/technical tabs for score, cost, inventory, findings, fix commands, tags, Advisor, Defender, Policy, data services, applications and collection errors. There is also a sheet for each service, for the rules of the NSGs, routes and subnets, and for service health, backup, quotas and reservations. |
 | `exports/aer-report.pdf` | Landscape PDF report with an executive cover, key metrics and printable table pages for score, cost, tags, inventory, security/cost findings and Azure Advisor recommendations. |
 
 The buttons to download them are at the top of the Overview page. Files are generated locally alongside the report and do not depend on external services.
@@ -86,6 +88,10 @@ Invoke-AerReport -SampleData -OutputPath ./output-test/sample -OpenReport
 |---------|------------|
 | ![Changes since an earlier report](assets/images/assessment-changes.png) | ![Overview in the dark theme](assets/images/assessment-overview-dark.png) |
 
+| All Services | Service Health |
+|--------------|----------------|
+| ![All Services](assets/images/assessment-services.png) | ![Service Health](assets/images/assessment-health.png) |
+
 | Report in Portuguese (`-Language pt-BR`) |
 |------------------------------------------|
 | ![Overview in Portuguese](assets/images/assessment-overview-ptbr.png) |
@@ -95,6 +101,10 @@ Invoke-AerReport -SampleData -OutputPath ./output-test/sample -OpenReport
 | Virtual Machines | VM Scale Sets |
 |------------------|---------------|
 | ![Virtual Machines](assets/images/compute-vm.png) | ![Virtual Machine Scale Sets](assets/images/compute-vmss.png) |
+
+| Details of an item | Backup | Capacity & Reservations |
+|--------------------|--------|-------------------------|
+| ![Panel with the details of a virtual machine](assets/images/compute-details.png) | ![Backup](assets/images/compute-backup.png) | ![Capacity and reservations](assets/images/compute-capacity.png) |
 
 ### Databases
 
@@ -121,6 +131,10 @@ Invoke-AerReport -SampleData -OutputPath ./output-test/sample -OpenReport
 | Overview | Virtual Networks | Load Balancers |
 |----------|------------------|----------------|
 | ![Network overview](assets/images/network-overview.png) | ![Virtual Networks](assets/images/network-vnet.png) | ![Load Balancers](assets/images/network-lbs.png) |
+
+| Topology: networks | Topology: load balancers |
+|--------------------|--------------------------|
+| ![Topology of the networks](assets/images/network-topology.png) | ![Topology of the load balancers](assets/images/network-topology-lbs.png) |
 
 ### Observability
 
@@ -200,12 +214,12 @@ Invoke-AerReport -SampleData -OutputPath .\aer-sample -OpenReport
 ```
 
 ```
-  AER · Azure Estate Report v0.2.1
+  AER · Azure Estate Report v0.3.0
   ──────────────────────────────────────────────
   ▶ Resolving Azure context…
   ✓ Signed in as you@contoso.com  tenant: contoso.onmicrosoft.com
   ✓ 21 subscription(s) in scope
-  ▶ Collecting estate data…  22 collectors · parallelism 4
+  ▶ Collecting estate data…  24 collectors · parallelism 4
   ✓ Collected all 22 data sets
   ▶ Rendering HTML report…
   ✓ Report generated  C:\...\aer-report\index.html
@@ -267,6 +281,7 @@ $r.Resources; $r.Score; $r.MonthlyCost; $r.MonthlySavings; $r.IndexHtml; $r.Exce
 | `-OutputPath` | string | `.\aer-report` | Folder for the HTML report (created if missing). Entry point: `index.html`. |
 | `-SubscriptionId` | string[] | *(all)* | One or more subscription IDs to include. |
 | `-ExcludeSubscriptionName` | string[] | *(none)* | Exclude subscriptions with this text in any part of the name (case-insensitive). |
+| `-ManagementGroup` | string | *(none)* | Name or ID of a management group. The report has only the subscriptions under it, at any level. |
 | `-MaxParallelCollectors` | int (1–10) | `4` | Number of collectors to run concurrently. |
 | `-CompareWith` | string | *(none)* | Folder of an earlier report. The Changes page shows what was added, removed or changed since then, and the score keeps its history. |
 | `-TagRules` | string | *(none)* | JSON file with the tags that every resource must have. See [Tag rules](#tag-rules). |
@@ -327,6 +342,8 @@ Core/ResourceGraph.ps1       ARG query helper, columnar-safe row expander, ARM b
 Core/Compare.ps1             What changed between two reports
 Core/Savings.ps1             The cost of each resource in the cost findings
 Core/Score.ps1               The score of each pillar
+Core/ServiceCatalog.ps1      The services and the properties that the report reads
+Core/Topology.ps1            Networks, gateways and connections for the diagrams
 Core/Tags.ps1                The tag rules and who follows them
 Core/Remediation.ps1         The command that fixes each finding
 Core/Anonymize.ps1           Labels in place of names, IDs and addresses
@@ -335,13 +352,15 @@ Renderer/
   Dashboard.ps1              Page registry, sidebar nav, per-page HTML scaffolds, document shell
   Export.ps1                 Offline XLSX/PDF generation and native OpenXML/PDF helpers
   Assets/Script.ps1          The single-IIFE vanilla-JS app (tables, charts, diagrams)
+  Assets/ScriptDetails.ps1   The side panel and the pages of services and operations
+  Assets/ScriptTopology.ps1  The diagrams of the Topology page
   Assets/Style.ps1           The stylesheet, with the light and dark themes
   Assets/Icons.ps1           The icons (Lucide)
   Assets/Strings.ps1         The Portuguese texts
 examples/tag-rules.json      An example for -TagRules
 ```
 
-The flow: **collectors** query Azure and return PowerShell objects → the orchestrator serializes them into `window.AerData` → the **renderer** emits one HTML file per page plus shared `assets/` (style.css, app.js, data.js) → the exporter creates `exports/aer-report.xlsx` and `exports/aer-report.pdf`. The JS reads `AerData` and builds the UI on the client.
+The flow: **collectors** query Azure and return PowerShell objects → the orchestrator serializes them into `window.AerData` → the **renderer** emits one HTML file per page plus shared `assets/` (style.css, app.js, data.js, services.js) → the exporter creates `exports/aer-report.xlsx` and `exports/aer-report.pdf`. The JS reads `AerData` and builds the UI on the client.
 
 ---
 
@@ -396,7 +415,6 @@ Invoke-AerReport -OutputPath ./output-test   # ./output-test is git-ignored
 
 ## 🗺️ Roadmap
 
-- More Network pages (NSG rules, route tables, Azure Firewall, public IPs)
 - Per-category detail pages for additional sections
 - Optional CSV export of the collected data
 

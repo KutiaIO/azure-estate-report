@@ -48,7 +48,8 @@ function Resolve-AerContext {
     [CmdletBinding()]
     param(
         [string[]] $SubscriptionId,
-        [string[]] $ExcludeSubscriptionName = @()
+        [string[]] $ExcludeSubscriptionName = @(),
+        [string]   $ManagementGroup
     )
 
     $context = Get-AzContext -ErrorAction SilentlyContinue
@@ -69,6 +70,13 @@ function Resolve-AerContext {
     if ($SubscriptionId -and $SubscriptionId.Count -gt 0) {
         $wanted = @($SubscriptionId | ForEach-Object { $_.Trim().ToLowerInvariant() })
         $subs   = @($subs | Where-Object { $wanted -contains $_.Id.ToLowerInvariant() })
+    }
+
+    if ($ManagementGroup) {
+        $name = $ManagementGroup.Trim().Replace('\', '\\').Replace("'", "\'")
+        $under = @(Invoke-AerArgQuery -SubscriptionIds @($subs.Id) -Query "resourcecontainers | where type =~ 'microsoft.resources/subscriptions' | mv-expand parent = properties.managementGroupAncestorsChain | where parent.name =~ '$name' or parent.displayName =~ '$name' | distinct subscriptionId" | ForEach-Object { "$($_.subscriptionId)" })
+        $subs = @($subs | Where-Object { $under -contains $_.Id })
+        if ($subs.Count -eq 0) { throw "No enabled subscription was found under the management group '$ManagementGroup'." }
     }
 
     foreach ($pattern in $ExcludeSubscriptionName) {

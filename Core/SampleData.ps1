@@ -100,6 +100,9 @@ $script:SubMap = @{}
 foreach ($s in $subscriptions) { $script:SubMap[$s.Id.ToLowerInvariant()] = $s.Name }
 
 $regions = @('eastus', 'eastus2', 'westus3', 'brazilsouth', 'westeurope')
+# A machine is in the region of its network, and each subscription of the sample has one.
+$subRegions = @('eastus2', 'brazilsouth', 'westeurope', 'eastus')
+$subNetworks = @('vnet-shared-5', 'vnet-apps-2', 'vnet-data-3', 'vnet-sandbox-4')
 $rgs     = @('rg-platform-prod', 'rg-apps-prod', 'rg-data-prod', 'rg-network-prod', 'rg-observability', 'rg-sandbox')
 $resourceList = [System.Collections.Generic.List[object]]::new()
 
@@ -114,7 +117,8 @@ $vms = [System.Collections.Generic.List[object]]::new()
 for ($i = 1; $i -le 18; $i++) {
     $sub = $subscriptions[$i % $subscriptions.Count]
     $rg = @('rg-apps-prod', 'rg-data-prod', 'rg-platform-prod')[$i % 3]
-    $loc = $regions[$i % $regions.Count]
+    $loc = $subRegions[$i % 4]
+    $network = $subNetworks[$i % 4]
     $os = if ($i % 3 -eq 0) { 'Windows' } else { 'Linux' }
     $name = if ($os -eq 'Windows') { 'vm-win-{0:00}' -f $i } else { 'vm-linux-{0:00}' -f $i }
     $res = Add-Res $sub $rg $name 'Microsoft.Compute/virtualMachines' $loc 'Succeeded' (New-FakeTags -Environment 'prod' -Owner @('payments','erp','data')[$i % 3] -Criticality @('high','medium','low')[$i % 3])
@@ -132,10 +136,10 @@ for ($i = 1; $i -le 18; $i++) {
         Sku              = @('Standard_D2s_v5','Standard_D4s_v5','Standard_E8s_v5','Standard_E16s_v5')[$i % 4]
         Image            = if ($os -eq 'Windows') { 'MicrosoftWindowsServer:WindowsServer:2022-datacenter' } else { 'Canonical:0001-com-ubuntu-server-jammy:22_04-lts' }
         Tags             = $res.tags
-        PrivateIp        = "10.$($i % 5).$($i % 20).$($10 + $i)"
+        PrivateIp        = "10.$([int]($network -replace '\D') - 1).$($i % 2 + 1).$($i + 3)"
         PublicIp         = if ($i % 5 -eq 0) { "20.45.10.$i" } else { '' }
-        Vnet             = 'vnet-hub-prod'
-        Subnet           = @('snet-app','snet-data','snet-management')[$i % 3]
+        Vnet             = $network
+        Subnet           = @('snet-app', 'snet-data')[$i % 2]
         BootDiagnostics  = ($i % 4 -ne 0)
         TimeCreated      = (Get-Date '2025-01-15').AddDays($i * 9).ToString('yyyy-MM-ddTHH:mm:ssZ')
         Status           = if ($i % 7 -eq 0) { 'deallocated' } else { 'running' }
@@ -149,7 +153,7 @@ for ($i = 1; $i -le 18; $i++) {
 $vmScaleSets = @()
 for ($i = 1; $i -le 4; $i++) {
     $sub = $subscriptions[$i % 3]
-    $res = Add-Res $sub 'rg-apps-prod' ("vmss-api-{0}" -f $i) 'Microsoft.Compute/virtualMachineScaleSets' $regions[$i] 'Succeeded' (New-FakeTags -Owner 'api-platform' -Criticality 'high')
+    $res = Add-Res $sub 'rg-apps-prod' ("vmss-api-{0}" -f $i) 'Microsoft.Compute/virtualMachineScaleSets' $subRegions[$i % 3] 'Succeeded' (New-FakeTags -Owner 'api-platform' -Criticality 'high')
     $nodes = 1..(3 + $i) | ForEach-Object {
         [pscustomobject]@{
             Name         = "$($res.name)_$_"
@@ -169,8 +173,8 @@ for ($i = 1; $i -le 4; $i++) {
         OrchestrationMode  = if ($i % 2) { 'Flexible' } else { 'Uniform' }
         Capacity           = @($nodes).Count
         Image              = 'Canonical:UbuntuServer:22_04-lts'
-        Vnet               = 'vnet-spoke-apps'
-        Subnet             = 'snet-compute'
+        Vnet               = $subNetworks[$i % 3]
+        Subnet             = 'snet-app'
         TimeCreated        = (Get-Date '2025-02-01').AddDays($i * 13).ToString('yyyy-MM-ddTHH:mm:ssZ')
         Tags               = $res.tags
         Nodes              = @($nodes)
@@ -326,8 +330,8 @@ $applicationServices = [pscustomobject]@{
 
 $vnetResources = @()
 for ($i = 1; $i -le 6; $i++) {
-    $sub = $subscriptions[$i % $subscriptions.Count]
-    $vnetResources += Add-Res $sub 'rg-network-prod' ("vnet-{0}-{1}" -f @('hub','apps','data','sandbox','shared','dmz')[$i-1], $i) 'Microsoft.Network/virtualNetworks' $regions[$i % $regions.Count] 'Succeeded' (New-FakeTags -Owner 'network')
+    $owner = @(0, 1, 2, 3, 0, 0)[$i - 1]
+    $vnetResources += Add-Res $subscriptions[$owner] 'rg-network-prod' ("vnet-{0}-{1}" -f @('hub','apps','data','sandbox','shared','dmz')[$i-1], $i) 'Microsoft.Network/virtualNetworks' $subRegions[$owner] 'Succeeded' (New-FakeTags -Owner 'network')
 }
 $vnets = for ($i = 0; $i -lt $vnetResources.Count; $i++) {
     $v = $vnetResources[$i]
@@ -343,6 +347,10 @@ $vnets = for ($i = 0; $i -lt $vnetResources.Count; $i++) {
             [pscustomobject]@{ SubnetName='snet-app'; Prefix="10.$i.1.0/24"; RouteTable='rt-shared-egress'; Routes=@([pscustomobject]@{ Prefix='0.0.0.0/0'; NextHop='AzureFirewall' }, [pscustomobject]@{ Prefix='10.0.0.0/8'; NextHop='VirtualNetworkGateway' }) },
             [pscustomobject]@{ SubnetName='snet-data'; Prefix="10.$i.2.0/24"; RouteTable='rt-private'; Routes=@([pscustomobject]@{ Prefix='0.0.0.0/0'; NextHop='None' }) },
             [pscustomobject]@{ SubnetName='snet-private-endpoints'; Prefix="10.$i.3.0/26"; RouteTable=''; Routes=@() }
+            foreach ($more in @(@('GatewaySubnet', 'AzureFirewallSubnet', 'AzureBastionSubnet'), @('snet-appgw', 'snet-aks', 'snet-containers', 'snet-web'), @('snet-sqlmi'), @(), @(), @('snet-appgw'))[$i]) {
+                $n = 3 + [array]::IndexOf(@('GatewaySubnet', 'AzureFirewallSubnet', 'AzureBastionSubnet', 'snet-appgw', 'snet-aks', 'snet-containers', 'snet-web', 'snet-sqlmi'), $more) + 1
+                [pscustomobject]@{ SubnetName=$more; Prefix="10.$i.$n.0/24"; RouteTable=''; Routes=@() }
+            }
         )
         Peerings         = @(
             [pscustomobject]@{ PeerName='to-hub'; RemoteVnet='vnet-hub-1'; State='Connected'; AllowGatewayTransit=($i -eq 0); UseRemoteGateways=($i -ne 0); AllowForwardedTraffic=$true }
@@ -357,7 +365,7 @@ $vnetGraphEdges = for ($i = 1; $i -lt $vnetGraphNodes.Count; $i++) {
 }
 
 $lbResources = @(
-    Add-Res $subscriptions[1] 'rg-network-prod' 'lb-internal-apps' 'Microsoft.Network/loadBalancers' 'eastus2' 'Succeeded' (New-FakeTags -Owner 'network')
+    Add-Res $subscriptions[1] 'rg-network-prod' 'lb-internal-apps' 'Microsoft.Network/loadBalancers' 'brazilsouth' 'Succeeded' (New-FakeTags -Owner 'network')
     Add-Res $subscriptions[1] 'rg-network-prod' 'agw-prod-public' 'Microsoft.Network/applicationGateways' 'brazilsouth' 'Succeeded' (New-FakeTags -Owner 'network' -Criticality 'high')
     Add-Res $subscriptions[0] 'rg-network-prod' 'fd-global-prod' 'Microsoft.Cdn/profiles' 'global' 'Succeeded' (New-FakeTags -Owner 'network')
     Add-Res $subscriptions[0] 'rg-network-prod' 'tm-global-prod' 'Microsoft.Network/trafficManagerProfiles' 'global' 'Succeeded' (New-FakeTags -Owner 'network')
@@ -366,10 +374,10 @@ $loadBalancers = [pscustomobject]@{
     Total    = $lbResources.Count
     Counts   = [pscustomobject]@{ LoadBalancer = 1; AppGateway = 1; FrontDoor = 1; TrafficManager = 1 }
     Balancers = @(
-        [pscustomobject]@{ SubscriptionName=$subscriptions[1].Name; ResourceGroup='rg-network-prod'; Name='lb-internal-apps'; Type='Azure Load Balancer'; Id=$lbResources[0].id; Tags=$lbResources[0].tags; Endpoints=@([pscustomobject]@{ Name='tcp-443'; Group='pool-apps'; Protocol='Tcp'; FrontendPort=443; BackendPort=443; Health='Healthy'; Servers=@('vm-linux-01','vm-linux-02','vm-linux-03') }) },
-        [pscustomobject]@{ SubscriptionName=$subscriptions[1].Name; ResourceGroup='rg-network-prod'; Name='agw-prod-public'; Type='Application Gateway'; Id=$lbResources[1].id; Tags=$lbResources[1].tags; Endpoints=@([pscustomobject]@{ Name='https-listener'; Group='backend-commerce'; Protocol='Https'; FrontendPort=443; BackendPort=443; Health='Degraded'; Servers=@('app-commerce-prod.azurewebsites.net','app-portal-prod.azurewebsites.net') }) },
-        [pscustomobject]@{ SubscriptionName=$subscriptions[0].Name; ResourceGroup='rg-network-prod'; Name='fd-global-prod'; Type='Azure Front Door'; Id=$lbResources[2].id; Tags=$lbResources[2].tags; Endpoints=@([pscustomobject]@{ Name='global-route'; Group='origin-group-prod'; Protocol='Https'; FrontendPort=443; BackendPort=443; Health='Healthy'; Servers=@('agw-prod-public.brazilsouth.cloudapp.azure.com') }) },
-        [pscustomobject]@{ SubscriptionName=$subscriptions[0].Name; ResourceGroup='rg-network-prod'; Name='tm-global-prod'; Type='Traffic Manager'; Id=$lbResources[3].id; Tags=$lbResources[3].tags; Endpoints=@([pscustomobject]@{ Name='priority-prod'; Group='externalEndpoints'; Protocol='Https'; FrontendPort=443; BackendPort=443; Health='Healthy'; Servers=@('fd-global-prod.azurefd.net') }) }
+        [pscustomobject]@{ SubscriptionName=$subscriptions[1].Name; ResourceGroup='rg-network-prod'; Name='lb-internal-apps'; Type='Azure Load Balancer'; Id=$lbResources[0].id; Tags=$lbResources[0].tags; Endpoints=@([pscustomobject]@{ Name='tcp-443'; Group='pool-apps'; Protocol='Tcp'; FrontendPort=443; BackendPort=443; Health='Tcp:443 probe'; Frontend='frontend-apps'; ServerCount=3; Servers=@('vm-linux-01','vm-linux-05','vm-linux-13'); Targets=@($vms | Where-Object Name -in 'vm-linux-01', 'vm-linux-05', 'vm-linux-13' | ForEach-Object { [pscustomobject]@{ Name=$_.Name; Id=$_.Id; Address=$_.PrivateIp } }) }, [pscustomobject]@{ Name='tcp-8443'; Group='pool-api'; Protocol='Tcp'; FrontendPort=8443; BackendPort=8443; Health='Tcp:8443 probe'; Frontend='frontend-apps'; ServerCount=1; Servers=@('vmss-api-1'); Targets=@([pscustomobject]@{ Name='vmss-api-1'; Id=$vmScaleSets[0].Id; Address='' }) }); Frontends=@([pscustomobject]@{ Name='frontend-apps'; Address='10.1.1.100'; Public=$false; SubnetId="$($vnetResources[1].id)/subnets/snet-app" }) },
+        [pscustomobject]@{ SubscriptionName=$subscriptions[1].Name; ResourceGroup='rg-network-prod'; Name='agw-prod-public'; Type='Application Gateway'; Id=$lbResources[1].id; Tags=$lbResources[1].tags; Endpoints=@([pscustomobject]@{ Name='https-listener'; Group='backend-commerce'; Protocol='Https'; FrontendPort=443; BackendPort=443; Health='default probe'; Frontend='public'; Servers=@('app-commerce-prod.azurewebsites.net','app-portal-prod.azurewebsites.net') }, [pscustomobject]@{ Name='https-listener /api/*'; Group='backend-api'; Protocol='Https'; FrontendPort=443; BackendPort=8443; Health='custom probe'; Frontend='public'; Servers=@('10.1.1.100') }); Frontends=@([pscustomobject]@{ Name='public'; Address='20.206.10.20'; Public=$true; SubnetId='' }) },
+        [pscustomobject]@{ SubscriptionName=$subscriptions[0].Name; ResourceGroup='rg-network-prod'; Name='fd-global-prod'; Type='Azure Front Door'; Id=$lbResources[2].id; Tags=$lbResources[2].tags; Endpoints=@([pscustomobject]@{ Name='global-route'; Group='origin-group-prod'; Protocol='Https'; FrontendPort=443; BackendPort=443; Health='Https /health'; Servers=@('agw-prod-public.brazilsouth.cloudapp.azure.com') }); Frontends=@([pscustomobject]@{ Name='global'; Address='fd-global-prod.azurefd.net'; Public=$true }) },
+        [pscustomobject]@{ SubscriptionName=$subscriptions[0].Name; ResourceGroup='rg-network-prod'; Name='tm-global-prod'; Type='Traffic Manager'; Id=$lbResources[3].id; Tags=$lbResources[3].tags; Endpoints=@([pscustomobject]@{ Name='priority-prod'; Group='externalEndpoints'; Protocol='Https'; FrontendPort=443; BackendPort=443; Health='Online'; Servers=@('fd-global-prod.azurefd.net') }, [pscustomobject]@{ Name='priority-contingency'; Group='externalEndpoints'; Protocol='Https'; FrontendPort=443; BackendPort=443; Health='Degraded'; Servers=@('contingency.contoso.example') }); Frontends=@([pscustomobject]@{ Name='tm-global-prod'; Address='contoso.trafficmanager.net'; Public=$true }) }
     )
 }
 
@@ -393,6 +401,8 @@ foreach ($extra in @(
         Add-Res $sub $rgs[($i + 1) % $rgs.Count] "$leaf-$i" $extra $regions[($i + 2) % $regions.Count] | Out-Null
     }
 }
+
+Add-AerSampleResources
 
 $orphanDisks = @(for ($i = 1; $i -le 5; $i++) {
     Add-Res $subscriptions[$i % 4] $rgs[$i % 3] ('disk-data-old-{0:00}' -f $i) 'Microsoft.Compute/disks' $regions[$i % $regions.Count]
@@ -840,6 +850,12 @@ $reportData = [pscustomobject]@{
     collectionErrors = @()
 }
 
+    $rows = New-AerSampleServiceRows -Resources $resourceList -Vnets $vnets -Machines $vms -ScaleSets $vmScaleSets
+    $services = @(ConvertTo-AerServices -Rows $rows -SubscriptionMap $script:SubMap)
+    $more = New-AerSampleOperations -Machines $vms -Resources $resourceList -SubscriptionMap $script:SubMap
+    $more['services'] = [pscustomobject]@{ Total = [int]($services | Measure-Object Count -Sum).Sum; FailedChecks = @(); Services = $services }
+    $more['topology'] = New-AerTopology -Rows $rows -Services $services -SubscriptionMap $script:SubMap
+    foreach ($name in $more.Keys) { $reportData | Add-Member -NotePropertyName $name -NotePropertyValue $more[$name] }
     return $reportData
 }
 

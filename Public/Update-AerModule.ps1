@@ -6,7 +6,7 @@ function Update-AerModule {
 .DESCRIPTION
     Update-Module keeps every earlier version of a module on the computer. This command updates AER
     from the PowerShell Gallery and then uninstalls the versions of AER that are older than the newest
-    one installed. It does not touch other modules.
+    one installed, and loads the newest one in this window. It does not touch other modules.
 
 .EXAMPLE
     Update-AerModule
@@ -36,5 +36,12 @@ function Update-AerModule {
             Write-Warning "AER $($old.Version) was not removed: $($_.Exception.Message) Close the other PowerShell windows and run Update-AerModule again."
         }
     }
-    Write-Host "  ✓ AER $($versions[0].Version) is installed. Open a new PowerShell window to use it." -ForegroundColor Green
+
+    # This window still has the version that ran this command, and maybe others, whose files are gone now.
+    $newest = Join-Path $versions[0].InstalledLocation 'AER.psd1'
+    if ($PSCmdlet.ShouldProcess("AER $($versions[0].Version)", 'Load in this window')) {
+        Get-Module -Name AER | Remove-Module -Force
+        Import-Module $newest -Force -Global -ErrorAction Stop
+        Write-Host "  ✓ AER $($versions[0].Version) is installed and ready to use." -ForegroundColor Green
+    }
 }

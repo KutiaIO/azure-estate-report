@@ -21,6 +21,8 @@ O **AER** é um módulo PowerShell 7 que conecta no Azure com as suas credenciai
 - **100% somente leitura.** O AER nunca cria, altera ou exclui nada no Azure. Seguro para rodar em produção.
 - **Custo real.** O que o Azure cobrou nos últimos 30 dias por assinatura, serviço e recurso, e quanto cada achado de custo pode economizar, na sua moeda de cobrança ou em dólares.
 - **Nota Well-Architected.** Uma nota de 0 a 100 para cada pilar, com a evolução de um relatório para o outro.
+- **Todos os detalhes em um clique.** Selecione uma linha para abrir um painel com as propriedades, o custo, o backup, os achados e os recursos ligados ao item.
+- **Topologia.** Redes, balanceadores e grupos de recursos em diagramas que exportam para PNG, SVG e draw.io.
 - **Um comando para cada achado.** O comando da CLI do Azure que corrige, pronto para copiar, com o risco. O AER não executa nenhum.
 - **As suas regras de tags.** Defina as tags que todo recurso precisa ter e veja quais não seguem.
 - **Português e inglês.** As páginas, a planilha e o PDF no idioma que você escolher.
@@ -34,17 +36,17 @@ O **AER** é um módulo PowerShell 7 que conecta no Azure com as suas credenciai
 
 | Área | Páginas |
 |------|---------|
-| **Assessment** | Visão geral · Inventário de Recursos · Nota Well-Architected · Cloud Structure (management groups & subscriptions) · Azure Advisor · Custo por assinatura · Mudanças desde um relatório anterior |
-| **Compute** | Virtual Machines · Virtual Machine Scale Sets |
+| **Assessment** | Visão geral · Inventário de Recursos · Nota Well-Architected · Cloud Structure (management groups & subscriptions) · Azure Advisor · Custo por assinatura · Mudanças desde um relatório anterior · Todos os serviços (cerca de 100 tipos, com as propriedades) · Saúde do serviço (eventos, descontinuações, chamados de suporte) |
+| **Compute** | Virtual Machines · Virtual Machine Scale Sets · Backup · Capacidade e reservas |
 | **Databases** | Visão geral · Relacionais (incl. SQL em VM) · NoSQL · Cache · Analytics · Table Storage |
 | **Applications** | Visão geral · Web / App Services · Functions & Logic Apps · Containers · API & Integration · AKS |
-| **Network** | Visão geral (utilização de IPs, DNS, balanceadores) · Virtual Networks (subnets, UDRs, diagrama de peering) · Load Balancers |
+| **Network** | Visão geral (utilização de IPs, DNS, balanceadores) · Topologia (redes, balanceadores, grupos de recursos) · Virtual Networks (subnets, UDRs, diagrama de peering) · Load Balancers |
 | **Observability** | Visão de cobertura · Diagnostic Settings · AMA & Data Collection (diagrama VM→DCR→destino) · Inventário (Log Analytics / App Insights) |
 | **Policy** | Visão geral (compliance, assignments por efeito) · Exemptions · Remediation · Conformidade de tags |
 | **Security** | Defender for Cloud (cobertura de planos) · Recommendations |
 | **Findings** | Otimização de custo (com a economia) · Recomendações de observabilidade · General (gaps de segurança/config) — cada achado com o comando que corrige |
 
-Toda tabela de dados tem busca global, filtros multi-seleção por coluna, ocultar/exibir colunas (persistido), redimensionamento de colunas, paginação e um menu sanfona de detalhes.
+Toda tabela de dados tem busca global, filtros multi-seleção por coluna, ocultar/exibir colunas (persistido), redimensionamento de colunas, paginação, um painel lateral com os detalhes do item e um menu sanfona.
 
 ### Exports XLSX e PDF
 
@@ -52,7 +54,7 @@ Além do HTML offline, cada execução gera uma pasta `exports/` dentro do `-Out
 
 | Arquivo | Conteúdo |
 |---------|----------|
-| `exports/aer-report.xlsx` | Workbook Excel com primeira aba **Dashboard**, KPIs executivos, distribuição do estate, painéis de compute, sinais operacionais e abas técnicas/executivas para nota, custo, inventário, findings, comandos de correção, tags, Advisor, Defender, Policy, dados, aplicações e erros de coleta. |
+| `exports/aer-report.xlsx` | Workbook Excel com primeira aba **Dashboard**, KPIs executivos, distribuição do estate, painéis de compute, sinais operacionais e abas técnicas/executivas para nota, custo, inventário, findings, comandos de correção, tags, Advisor, Defender, Policy, dados, aplicações e erros de coleta. Há também uma aba para cada serviço, para as regras dos NSGs, rotas e sub-redes, e para saúde do serviço, backup, cotas e reservas. |
 | `exports/aer-report.pdf` | Relatório PDF em formato paisagem com capa executiva, métricas principais e páginas tabeladas para nota, custo, tags, inventário, findings de segurança/custo e recomendações do Azure Advisor. |
 
 Os botões para baixar ficam no topo da página de visão geral. Os arquivos são gerados localmente junto com o relatório e não dependem de serviços externos.
@@ -94,11 +96,19 @@ As outras imagens são do relatório em inglês, que é o padrão.
 |----------|-------------|
 | ![Mudanças desde um relatório anterior](assets/images/assessment-changes.png) | ![Visão geral no tema escuro](assets/images/assessment-overview-dark.png) |
 
+| Todos os serviços | Saúde do serviço |
+|-------------------|------------------|
+| ![Todos os serviços](assets/images/assessment-services.png) | ![Saúde do serviço](assets/images/assessment-health.png) |
+
 ### Compute
 
 | Virtual Machines | VM Scale Sets |
 |------------------|---------------|
 | ![Virtual Machines](assets/images/compute-vm.png) | ![Virtual Machine Scale Sets](assets/images/compute-vmss.png) |
+
+| Detalhes de um item | Backup | Capacidade e reservas |
+|---------------------|--------|-----------------------|
+| ![Painel com os detalhes de uma máquina virtual](assets/images/compute-details.png) | ![Backup](assets/images/compute-backup.png) | ![Capacidade e reservas](assets/images/compute-capacity.png) |
 
 ### Databases
 
@@ -125,6 +135,10 @@ As outras imagens são do relatório em inglês, que é o padrão.
 | Visão geral | Virtual Networks | Load Balancers |
 |-------------|------------------|----------------|
 | ![Visão geral de network](assets/images/network-overview.png) | ![Virtual Networks](assets/images/network-vnet.png) | ![Load Balancers](assets/images/network-lbs.png) |
+
+| Topologia: redes | Topologia: balanceadores |
+|------------------|--------------------------|
+| ![Topologia das redes](assets/images/network-topology.png) | ![Topologia dos balanceadores](assets/images/network-topology-lbs.png) |
 
 ### Observability
 
@@ -204,12 +218,12 @@ Invoke-AerReport -SampleData -OutputPath .\aer-sample -OpenReport
 ```
 
 ```
-  AER · Azure Estate Report v0.2.1
+  AER · Azure Estate Report v0.3.0
   ──────────────────────────────────────────────
   ▶ Resolving Azure context…
   ✓ Signed in as voce@contoso.com  tenant: contoso.onmicrosoft.com
   ✓ 21 subscription(s) in scope
-  ▶ Collecting estate data…  22 collectors · parallelism 4
+  ▶ Collecting estate data…  24 collectors · parallelism 4
   ✓ Collected all 22 data sets
   ▶ Rendering HTML report…
   ✓ Report generated  C:\...\aer-report\index.html
@@ -271,6 +285,7 @@ $r.Resources; $r.Score; $r.MonthlyCost; $r.MonthlySavings; $r.IndexHtml; $r.Exce
 | `-OutputPath` | string | `.\aer-report` | Pasta do relatório HTML (criada se não existir). Entrada: `index.html`. |
 | `-SubscriptionId` | string[] | *(todas)* | Um ou mais IDs de subscription a incluir. |
 | `-ExcludeSubscriptionName` | string[] | *(nenhuma)* | Exclui as subscriptions que têm este texto em qualquer parte do nome (sem distinção de maiúsculas). |
+| `-ManagementGroup` | string | *(nenhum)* | Nome ou ID de um management group. O relatório tem só as assinaturas abaixo dele, em qualquer nível. |
 | `-MaxParallelCollectors` | int (1–10) | `4` | Quantos coletores rodam em paralelo. |
 | `-CompareWith` | string | *(nenhuma)* | Pasta de um relatório anterior. A página Changes mostra o que foi adicionado, removido ou alterado desde então, e a nota guarda o histórico. |
 | `-TagRules` | string | *(nenhum)* | Arquivo JSON com as tags que todo recurso precisa ter. Veja [Regras de tags](#regras-de-tags). |
@@ -331,6 +346,8 @@ Core/ResourceGraph.ps1       Helper de query ARG, expansor de linhas columnar-sa
 Core/Compare.ps1             O que mudou entre dois relatórios
 Core/Savings.ps1             O custo de cada recurso dos achados de custo
 Core/Score.ps1               A nota de cada pilar
+Core/ServiceCatalog.ps1      Os serviços e as propriedades que o relatório lê
+Core/Topology.ps1            Redes, gateways e conexões para os diagramas
 Core/Tags.ps1                As regras de tags e quem segue
 Core/Remediation.ps1         O comando que corrige cada achado
 Core/Anonymize.ps1           Rótulos no lugar de nomes, IDs e endereços
@@ -340,12 +357,14 @@ Renderer/
   Export.ps1                 Geração offline de XLSX/PDF e helpers OpenXML/PDF nativos
   Assets/Script.ps1          O app vanilla-JS (IIFE única) — tabelas, gráficos, diagramas
   Assets/Icons.ps1           Os ícones (Lucide)
+  Assets/ScriptDetails.ps1   O painel lateral e as páginas de serviços e operações
+  Assets/ScriptTopology.ps1  Os diagramas da página Topologia
   Assets/Style.ps1           A folha de estilos, com os temas claro e escuro
   Assets/Strings.ps1         Os textos em português
 examples/tag-rules.json      Um exemplo para o -TagRules
 ```
 
-O fluxo: os **coletores** consultam o Azure e retornam objetos PowerShell → o orquestrador serializa em `window.AerData` → o **renderer** emite um HTML por página mais os `assets/` compartilhados (style.css, app.js, data.js) → o exportador cria `exports/aer-report.xlsx` e `exports/aer-report.pdf`. O JS lê o `AerData` e monta a UI no cliente.
+O fluxo: os **coletores** consultam o Azure e retornam objetos PowerShell → o orquestrador serializa em `window.AerData` → o **renderer** emite um HTML por página mais os `assets/` compartilhados (style.css, app.js, data.js, services.js) → o exportador cria `exports/aer-report.xlsx` e `exports/aer-report.pdf`. O JS lê o `AerData` e monta a UI no cliente.
 
 ---
 
@@ -400,7 +419,6 @@ Invoke-AerReport -OutputPath ./output-test   # ./output-test está no .gitignore
 
 ## 🗺️ Roadmap
 
-- Mais páginas de Network (regras de NSG, route tables, Azure Firewall, public IPs)
 - Páginas de detalhe por categoria para seções adicionais
 - Exportação opcional em CSV dos dados coletados
 

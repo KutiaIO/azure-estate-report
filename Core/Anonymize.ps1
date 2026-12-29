@@ -13,6 +13,8 @@ $script:AerSafeProperties = [System.Collections.Generic.HashSet[string]]::new([s
     'PricingTier', 'HaMode', 'LicenseType', 'ManagementMode', 'SqlEdition', 'SubPlan', 'IngestionAccess'
     'Effect', 'EnforcementMode', 'DataSourceKinds', 'Destinations', 'LogsEnabled', 'LogsDisabled', 'MetricsEnabled'
     'CreatedOn', 'ExpiresOn', 'LastChange', 'TimeCreated', 'Metric', 'Area', 'Change', 'Difference', 'PreviousGeneratedAt'
+    'Fields', 'Delegation', 'Workload', 'Quota', 'SupportPlan', 'Term', 'LookBack', 'RetiresOn', 'Started', 'Ended'
+    'LastBackup', 'LastPoint', 'LastStatus', 'AzureServices', 'Regions', 'Bandwidth'
     'Currency', 'Service', 'PeriodStart', 'PeriodEnd', 'Pillar', 'Command', 'CommandArc', 'Risk', 'HelpUrl', 'Language'
 ), [System.StringComparer]::OrdinalIgnoreCase)
 
@@ -23,11 +25,18 @@ $script:AerSafeDetails = [System.Collections.Generic.HashSet[string]]::new([stri
     'Power state', 'Non-SSL port', 'Network plugin', 'Multi-region writes', 'Kubernetes version', 'Internal LB'
     'Instances', 'HTTPS only', 'Free tier', 'Default consistency', 'Cluster type', 'Backup', 'Admin user'
     'Access tier', 'API'
+    'Size', 'OS name', 'OS version', 'Image SKU', 'Generation', 'Hybrid benefit', 'Security type', 'Performance tier'
+    'Storage redundancy', 'Backup redundancy', 'Primary region', 'Secondary region', 'Read regions', 'Write regions'
+    'Gateway type', 'VPN type', 'Connection type', 'Peering location', 'Circuit status', 'Provider status', 'Allocation'
+    'IP type', 'Network policy', 'Network features', 'Upgrade policy', 'Upgrade mode', 'Orchestration', 'Runtime'
+    'Runbook type', 'Workspace type', 'Ingestion mode', 'Application type', 'Threat intelligence', 'Intrusion detection'
+    'Service endpoints', 'Delegation', 'Family', 'License', 'Service level', 'Frequency', 'Window', 'Type'
+    'Access', 'Direction', 'Priority', 'Protocol', 'Mode', 'NextHop', 'Health', 'Severity', 'Source port', 'Destination port'
 ), [System.StringComparer]::OrdinalIgnoreCase)
 
 # Text that Azure or this module write. It can mention a resource, so the names found elsewhere are replaced.
 $script:AerTextProperties = [System.Collections.Generic.HashSet[string]]::new([string[]]@(
-    'Title', 'Problem', 'Solution', 'Remediation', 'Note', 'Message'
+    'Title', 'Problem', 'Solution', 'Remediation', 'Note', 'Message', 'Summary'
 ), [System.StringComparer]::OrdinalIgnoreCase)
 
 # Text that people write, and local file paths.
@@ -86,6 +95,8 @@ function ConvertTo-AerAnonymousText {
     if ($Property -eq 'Image' -and $Value -match '^(\w[\w-]*:[\w.-]+:[\w.-]+(:[\w.-]+)?|SQL Server .*)$') { return $Value }
 
     if ($Property -eq 'Details' -and $Value -match '^AzureMonitor(Linux|Windows)Agent$') { return $Value }
+    if ($Property -in 'Ticket', 'TrackingId') { return Get-AerLabel $State $Value 'case' }
+    if ($Property -in 'Source', 'Destination' -and $Value -in '*', 'Any', 'Internet', 'VirtualNetwork', 'AzureLoadBalancer') { return $Value }
     if ($Property -in 'TagName', 'MissingTags') { return Get-AerLabel $State "tag:$Value" 'tag' }
     if ($Property -in 'TagValue', 'Allowed') { return Get-AerLabel $State $Value 'value' }
 
@@ -157,6 +168,8 @@ function ConvertTo-AerAnonymousNode {
                 elseif ($isDetail -and $name -eq 'label' -and $detail -match '^(Pool · )(.+)$') {
                     $result[$name] = $Matches[1] + (Get-AerLabel $State $Matches[2] 'resource'); continue
                 }
+                elseif ($Property -eq 'Rows' -and $script:AerSafeDetails.Contains($name)) { $childProperty = 'Label' }
+                elseif ($name -eq 'Title' -and $Property -eq 'Tickets') { $childProperty = 'Description' }      # a person wrote it
                 elseif ($name -eq 'Name' -and $Property -in 'Plans', 'Extensions') { $childProperty = 'Label' }
                 elseif ($name -in 'Name', 'Id' -and $Parent -eq 'structure') {
                     $childProperty = if ($Property -eq 'ManagementGroups') { 'ManagementGroup' } else { 'SubscriptionName' }

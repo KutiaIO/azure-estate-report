@@ -7,12 +7,16 @@ $script:AerPages = [ordered]@{
     overview       = @{ File = 'index.html';           Title = 'Overview' }
     score          = @{ File = 'score.html';           Title = 'Well-Architected Score' }
     inventory      = @{ File = 'inventory.html';       Title = 'Resource Inventory' }
+    services       = @{ File = 'services.html';        Title = 'All Services' }
     cloudstructure = @{ File = 'cloud-structure.html'; Title = 'Cloud Structure' }
     advisor        = @{ File = 'advisor.html';         Title = 'Azure Advisor' }
     spend          = @{ File = 'spend.html';           Title = 'Cost by Subscription' }
     changes        = @{ File = 'changes.html';         Title = 'Changes' }
+    servicehealth  = @{ File = 'service-health.html';  Title = 'Service Health' }
     virtualmachines= @{ File = 'virtual-machines.html'; Title = 'Virtual Machines' }
     vmscalesets    = @{ File = 'vmss.html';            Title = 'Virtual Machine Scale Sets' }
+    backup         = @{ File = 'backup.html';          Title = 'Backup' }
+    capacity       = @{ File = 'capacity.html';        Title = 'Capacity & Reservations' }
     databases      = @{ File = 'databases.html';       Title = 'Database Services' }
     relational     = @{ File = 'relational-databases.html'; Title = 'Relational Databases' }
     nosql          = @{ File = 'nosql-databases.html';  Title = 'NoSQL Databases' }
@@ -26,6 +30,7 @@ $script:AerPages = [ordered]@{
     integration    = @{ File = 'api-integration.html';  Title = 'API & Integration' }
     aks            = @{ File = 'aks-clusters.html';     Title = 'AKS Clusters' }
     network        = @{ File = 'network.html';          Title = 'Network' }
+    topology       = @{ File = 'topology.html';         Title = 'Topology' }
     vnets          = @{ File = 'vnets.html';            Title = 'Virtual Networks' }
     loadbalancers  = @{ File = 'load-balancers.html';   Title = 'Load Balancers' }
     observability  = @{ File = 'observability.html';    Title = 'Observability' }
@@ -75,10 +80,12 @@ function Get-AerSidebarHtml {
 $(navItem 'overview'  'Overview' $null)
 $(navItem 'score' 'Well-Architected Score' $null)
 $(navItem 'inventory' 'Inventory' $null)
+$(navItem 'services' 'All Services' $null)
 $(navItem 'cloudstructure' 'Cloud Structure' $null)
 $(navItem 'advisor'  'Advisor' $null)
 $(navItem 'spend' 'Cost' $null)
 $(navItem 'changes' 'Changes' $null)
+$(navItem 'servicehealth' 'Service Health' $null)
       </div>
     </div>
     <div class="nav-group" data-group="compute">
@@ -86,6 +93,8 @@ $(navItem 'changes' 'Changes' $null)
       <div class="nav-group-items">
 $(navItem 'virtualmachines' 'Virtual Machines' $null)
 $(navItem 'vmscalesets' 'VM Scale Sets' $null)
+$(navItem 'backup' 'Backup' $null)
+$(navItem 'capacity' 'Capacity & Reservations' $null)
       </div>
     </div>
     <div class="nav-group" data-group="databases">
@@ -114,6 +123,7 @@ $(navItem 'aks' 'AKS Clusters' $null)
       <button class="nav-section" type="button"><span class="nav-section-label">Network</span><span class="nav-section-chevron">&#9662;</span></button>
       <div class="nav-group-items">
 $(navItem 'network' 'Overview' $null)
+$(navItem 'topology' 'Topology' $null)
 $(navItem 'vnets' 'Virtual Networks' $null)
 $(navItem 'loadbalancers' 'Load Balancers' $null)
       </div>
@@ -154,6 +164,21 @@ $(navItem 'obsfindings' 'Observability' 'warn')
   </nav>
 
 </aside>
+"@
+}
+
+# A card with a table that initDataTable fills
+function Get-AerTableHtml {
+    param([string] $Prefix, [string] $SearchPlaceholder)
+    @"
+      <div class="card">
+        <div class="table-toolbar">
+          <div class="table-search"><span class="table-search-icon">$(Get-AerIcon search 14)</span><input type="text" id="$Prefix-global-search" placeholder="$SearchPlaceholder"/></div>
+          <div class="table-active-filters" id="$Prefix-active-filters"></div>
+        </div>
+        <div class="table-scroll"><table class="aer-table" id="$Prefix-table"><colgroup id="$Prefix-colgroup"></colgroup><thead id="$Prefix-thead"></thead><tbody id="$Prefix-tbody"></tbody></table></div>
+        <div class="pager" id="$Prefix-pager"></div>
+      </div>
 "@
 }
 
@@ -240,6 +265,109 @@ function Get-AerPageContent {
         </div>
       </div>
 '@
+        }
+        'services' {
+@"
+      <div class="page-header" id="services-header"></div>
+      <div class="services">
+        <div class="card services-side">
+          <div class="table-search"><span class="table-search-icon">$(Get-AerIcon search 14)</span><input type="text" id="services-search" placeholder="Search services..."/></div>
+          <nav class="services-list" id="services-list" aria-label="Services"></nav>
+        </div>
+        <div class="services-table" id="services-table"></div>
+      </div>
+"@
+        }
+        'topology' {
+@"
+      <div class="page-header" id="topo-header"></div>
+      <div class="card">
+        <div class="tabs" role="tablist" aria-label="Topology">
+          <button type="button" role="tab" data-view="network" aria-selected="true">Networks</button>
+          <button type="button" role="tab" data-view="balancers" aria-selected="false">Load Balancers</button>
+          <button type="button" role="tab" data-view="resources" aria-selected="false">Resources</button>
+        </div>
+        <div class="graph-toolbar">
+          <div class="graph-filters">
+            <button class="graph-filter-btn" id="topo-f-sub" type="button">&#9662; Subscription</button>
+            <button class="graph-filter-btn" id="topo-f-rg" type="button">&#9662; Resource Group</button>
+            <button class="graph-filter-btn" id="topo-f-name" type="button">&#9662; Name</button>
+            <select class="field" id="topo-level" aria-label="Level of detail"><option value="networks">Only networks</option><option value="subnets">Networks and subnets</option><option value="resources">Networks, subnets and resources</option></select>
+            <div class="table-search topo-search"><span class="table-search-icon">$(Get-AerIcon search 14)</span><input type="text" id="topo-search" placeholder="Find in the diagram"/></div>
+            <span class="cell-muted" id="topo-found" aria-live="polite"></span>
+          </div>
+          <div class="tree-controls">
+            <button class="tree-btn" id="topo-out" type="button" title="Zoom out" aria-label="Zoom out">&#8722;</button>
+            <span class="tree-zoom-label" id="topo-zoom">100%</span>
+            <button class="tree-btn" id="topo-in" type="button" title="Zoom in" aria-label="Zoom in">&#43;</button>
+            <button class="tree-btn" id="topo-fit" type="button">Fit</button>
+            <button class="tree-btn" id="topo-png" type="button">&#11015; PNG</button>
+            <button class="tree-btn" id="topo-svg" type="button">&#11015; SVG</button>
+            <button class="tree-btn" id="topo-drawio" type="button">&#11015; draw.io</button>
+          </div>
+        </div>
+        <div class="graph-wrap topo-wrap" id="topo-graph"></div>
+        <div class="graph-legend" id="topo-legend">
+          <span class="graph-legend-item"><span class="graph-line" style="border-color:var(--ok)"></span>Connected</span>
+          <span class="graph-legend-item"><span class="graph-line gw"></span>Peering with gateway transit</span>
+          <span class="graph-legend-item"><span class="graph-line" style="border-color:var(--err);border-top-style:dashed"></span>Not connected</span>
+          <span class="graph-legend-item"><span class="graph-line" style="border-color:var(--c2);border-top-style:dashed"></span>Peering between networks of different hubs</span>
+        </div>
+        <div class="graph-legend" id="topo-legend-lb" style="display:none">
+          <span class="graph-legend-item"><span class="status-dot ok"></span>Online: the endpoint answers the health check</span>
+          <span class="graph-legend-item"><span class="status-dot bad"></span>Degraded, stopped or disabled</span>
+          <span class="graph-legend-item"><span class="graph-line"></span>No dot: the report has no health status. Azure gives it here only for Traffic Manager.</span>
+        </div>
+      </div>
+"@
+        }
+        'servicehealth' {
+@"
+      <div class="page-header" id="health-header"></div>
+
+      <h2 class="section-title">Summary</h2>
+      <div class="stat-tiles" id="health-tiles"></div>
+
+      <h2 class="section-title">Events</h2>
+$(Get-AerTableHtml 'events' 'Search events...')
+
+      <h2 class="section-title">Retirements</h2>
+$(Get-AerTableHtml 'retire' 'Search resources...')
+
+      <h2 class="section-title">Support Requests</h2>
+$(Get-AerTableHtml 'tickets' 'Search requests...')
+"@
+        }
+        'backup' {
+@"
+      <div class="page-header" id="backup-header"></div>
+
+      <h2 class="section-title">Summary</h2>
+      <div class="stat-tiles" id="backup-tiles"></div>
+
+      <h2 class="section-title">Virtual Machines without a Backup</h2>
+$(Get-AerTableHtml 'unprot' 'Search machines...')
+
+      <h2 class="section-title">Protected Items</h2>
+$(Get-AerTableHtml 'backup' 'Search items...')
+"@
+        }
+        'capacity' {
+@"
+      <div class="page-header" id="capacity-header"></div>
+
+      <h2 class="section-title">Summary</h2>
+      <div class="stat-tiles" id="capacity-tiles"></div>
+
+      <h2 class="section-title">Compute Quotas in Use</h2>
+$(Get-AerTableHtml 'quota' 'Search quotas...')
+
+      <h2 class="section-title">Recommended Reservations</h2>
+$(Get-AerTableHtml 'offer' 'Search reservations...')
+
+      <h2 class="section-title">Storage Accounts by Size</h2>
+$(Get-AerTableHtml 'store' 'Search storage accounts...')
+"@
         }
         'score' {
 @'
@@ -1046,7 +1174,16 @@ function New-AerReportSite {
     Copy-Item -Path (Join-Path $PSScriptRoot 'Assets/fonts') -Destination $assetsDir -Recurse -Force
     Get-AerStyleCss | Out-File -FilePath (Join-Path $assetsDir 'style.css') -Encoding utf8 -Force
     Get-AerAppJs    | Out-File -FilePath (Join-Path $assetsDir 'app.js')    -Encoding utf8 -Force
-    $dataJson = $ReportData | ConvertTo-Json -Depth 20 -Compress
+    # The properties of every resource can be large, so they have a file of their own that a page loads only when it needs it.
+    $data = $ReportData | Select-Object *
+    $details = [ordered]@{ services = $null; topology = $null }
+    foreach ($name in @($details.Keys)) {
+        if (-not $data.PSObject.Properties[$name] -or -not $data.$name) { continue }
+        $details[$name] = $data.$name
+        $data.$name = if ($name -eq 'services') { [pscustomobject]@{ Total = $data.services.Total; Types = @($data.services.Services).Count; FailedChecks = @($data.services.FailedChecks) } } else { [pscustomobject]@{ Networks = @($data.topology.Networks).Count } }
+    }
+    "window.AerServices = $($details | ConvertTo-Json -Depth 20 -Compress);" | Out-File -FilePath (Join-Path $assetsDir 'services.js') -Encoding utf8 -Force
+    $dataJson = $data | ConvertTo-Json -Depth 20 -Compress
     "window.AerData = $dataJson;" | Out-File -FilePath (Join-Path $assetsDir 'data.js') -Encoding utf8 -Force
 
     # One HTML file per menu item

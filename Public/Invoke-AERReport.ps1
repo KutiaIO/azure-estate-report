@@ -12,7 +12,8 @@ function Invoke-AerReport {
 
     The report spans: resource inventory, cloud structure (management groups & subscriptions),
     Azure Advisor, Compute (VMs & scale sets), Databases, Applications, Network (VNets, peerings,
-    load balancers), Observability (diagnostic settings coverage, AMA/DCRs, Log Analytics
+    load balancers, topology diagrams), all the services with their properties, Service Health,
+    backup, quotas and reservations, Observability (diagnostic settings coverage, AMA/DCRs, Log Analytics
     inventory), Azure Policy (compliance, assignments, exemptions, remediation) and Microsoft
     Defender for Cloud posture, plus Findings (cost waste and observability recommendations).
 
@@ -35,6 +36,9 @@ function Invoke-AerReport {
 .PARAMETER ExcludeSubscriptionName
     Excludes the subscriptions with this text in any part of the display name. Accepts one or
     more values. Matching is case-insensitive.
+
+.PARAMETER ManagementGroup
+    Name or ID of a management group. The report then has only the subscriptions under it, at any level.
 
 .PARAMETER MaxParallelCollectors
     Number of data collectors to run concurrently (1-10). Higher values finish faster but issue
@@ -91,6 +95,11 @@ function Invoke-AerReport {
     Scans only the specified subscription.
 
 .EXAMPLE
+    Invoke-AerReport -ManagementGroup 'Workloads'
+
+    Scans the subscriptions under the management group Workloads.
+
+.EXAMPLE
     Invoke-AerReport -ExcludeSubscriptionName 'Sandbox','Visual Studio Enterprise' -MaxParallelCollectors 8
 
     Scans every subscription except those with one of these texts in the name, using 8 parallel collectors.
@@ -142,6 +151,7 @@ function Invoke-AerReport {
         [string]   $OutputPath = '.\aer-report',
         [string[]] $SubscriptionId,
         [string[]] $ExcludeSubscriptionName = @(),
+        [string]   $ManagementGroup,
         [ValidateRange(1, 10)]
         [int]      $MaxParallelCollectors = 4,
         [string]   $CompareWith,
@@ -157,8 +167,11 @@ function Invoke-AerReport {
     )
 
     $startedAt = Get-Date
-    $version   = try { (Get-Module Aer).Version.ToString() } catch { '' }
-    if ([string]::IsNullOrWhiteSpace($version)) { $version = '0.1.0' }
+    # The files of this copy of the module. Get-Module returns more than one when the window has several versions loaded.
+    $modDir    = Split-Path $PSScriptRoot -Parent
+    $manifest  = Join-Path $modDir 'AER.psd1'
+    if (-not (Test-Path -LiteralPath $manifest)) { throw 'The files of this version of AER were removed, probably by an update. Open a new PowerShell window and run Invoke-AerReport again.' }
+    $version   = (Import-PowerShellDataFile -LiteralPath $manifest).ModuleVersion
 
     # ── Friendly console output helpers (icons + colour) ─────────────────────
     function Write-AerMsg([string]$Icon, [System.ConsoleColor]$Color, [string]$Msg, [string]$Detail) {
@@ -413,6 +426,7 @@ function Invoke-AerReport {
     Write-AerMsg '▶' Cyan 'Resolving Azure context…'
     $ctx = Resolve-AerContext `
         -SubscriptionId          $SubscriptionId `
+        -ManagementGroup         $ManagementGroup `
         -ExcludeSubscriptionName $ExcludeSubscriptionName
     Write-AerMsg '✓' Green "Signed in as $($ctx.Account)" "tenant: $($ctx.TenantDomain)"
     Write-AerMsg '✓' Green "$($ctx.Subscriptions.Count) subscription(s) in scope"
@@ -420,15 +434,10 @@ function Invoke-AerReport {
     $collectionErrors = [System.Collections.Concurrent.ConcurrentBag[object]]::new()
     $subIds    = $ctx.SubscriptionIds
     $subMap    = $ctx.SubscriptionMap
-    $modDir    = if ($m = Get-Module Aer -ErrorAction SilentlyContinue) {
-        $m.ModuleBase
-    } else {
-        (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-    }
     # Pass the parent's module search paths so workers can find Az.ResourceGraph
     $psModPath = $env:PSModulePath
 
-    $collectors = @('inventory', 'security', 'cost', 'advisor', 'structure', 'vm', 'vmss', 'database', 'relational', 'dataservices', 'application', 'appservices', 'network', 'vnets', 'loadbalancers', 'observability', 'diagnosticsettings', 'datacollection', 'obsinventory', 'policy', 'defender', 'spend')
+    $collectors = @('inventory', 'security', 'cost', 'advisor', 'structure', 'vm', 'vmss', 'database', 'relational', 'dataservices', 'application', 'appservices', 'network', 'vnets', 'loadbalancers', 'observability', 'diagnosticsettings', 'datacollection', 'obsinventory', 'policy', 'defender', 'spend', 'services', 'operations')
 
     # ── Phase 2 — Parallel data collection ───────────────────────────────────
     Write-AerMsg '▶' Cyan 'Collecting estate data…' "$($collectors.Count) collectors · parallelism $MaxParallelCollectors"
@@ -446,7 +455,7 @@ function Invoke-AerReport {
         $env:PSModulePath = $modulePath
         Import-Module Az.ResourceGraph -ErrorAction Stop
 
-        . (Join-Path $dir 'Core\ResourceGraph.ps1')
+        foreach ($file in 'ResourceGraph', 'ServiceCatalog', 'Topology') { . (Join-Path $dir "Core\$file.ps1") }
         $collectorFile = switch ($name) {
             'inventory' { 'Collectors\Inventory.ps1' }
             'security'  { 'Collectors\Security.ps1'  }
@@ -470,6 +479,8 @@ function Invoke-AerReport {
             'policy'      { 'Collectors\Policy.ps1' }
             'defender'    { 'Collectors\Defender.ps1' }
             'spend'       { 'Collectors\Spend.ps1' }
+            'services'    { 'Collectors\Services.ps1' }
+            'operations'  { 'Collectors\Operations.ps1' }
         }
         . (Join-Path $dir $collectorFile)
 
@@ -497,6 +508,8 @@ function Invoke-AerReport {
                 'policy'      { Get-AerPolicy            -SubscriptionIds $subIds -SubscriptionMap $subMap }
                 'defender'    { Get-AerDefender          -SubscriptionIds $subIds -SubscriptionMap $subMap }
                 'spend'       { Get-AerSpend             -SubscriptionIds $subIds -SubscriptionMap $subMap -Currency $currency }
+                'services'    { Get-AerServices          -SubscriptionIds $subIds -SubscriptionMap $subMap }
+                'operations'  { Get-AerOperations        -SubscriptionIds $subIds -SubscriptionMap $subMap }
             }
             [pscustomobject]@{ Name = $name; Data = $data; Error = $null }
         }
@@ -556,6 +569,11 @@ function Invoke-AerReport {
         policy           = $resultMap['policy']
         defender         = $resultMap['defender']
         spend            = $resultMap['spend']
+        services         = $resultMap['services']?.Services
+        topology         = $resultMap['services']?.Topology
+        serviceHealth    = $resultMap['operations']?.ServiceHealth
+        backup           = $resultMap['operations']?.Backup
+        capacity         = $resultMap['operations']?.Capacity
         collectionErrors = @($collectionErrors)
     }
 

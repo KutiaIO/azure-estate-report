@@ -2,6 +2,29 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a minor version can change options and pages.
 
+## v0.3.0 - 2026-12-29
+
+New:
+
+- Select a row of any table to open a panel with all the details of the item: properties, tags, cost, backup, findings and the resources connected to it, which open in the same panel. The arrow at the start of the row still opens the details under it.
+- The new Topology page draws the networks (subnets, resources, peerings, VPN, ExpressRoute and Virtual WAN), the load balancers (from the frontend to each server) and the resource groups. It exports to PNG, SVG and draw.io.
+- The new All Services page has about 100 types of service with the properties of each resource. The Excel file has a sheet for each one, and for the rules of the NSGs, routes and subnets.
+- The new Service Health page has the events, the services that will be retired and the support requests.
+- The new Backup page has the protected items and the virtual machines without a backup.
+- The new Capacity & Reservations page has the compute quotas, the size of the storage accounts and the reservations that Azure recommends.
+- `-ManagementGroup` limits the report to the subscriptions under a management group.
+
+Changed:
+
+- The Load Balancers page shows the name of the machines and scale sets behind each balancer, and the path rules of Application Gateway.
+
+## v0.2.2 - 2026-12-28
+
+Fixed:
+
+- `Invoke-AerReport` works when the window has more than one version of AER loaded. It ended with "Cannot convert value System.Object[] to type System.Version".
+- `Update-AerModule` loads the newest version in the same window, so there is no need to open a new one.
+
 ## v0.2.1 - 2026-12-28
 
 New:

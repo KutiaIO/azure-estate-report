@@ -6,12 +6,12 @@ BeforeAll {
 
     # Names of products and words that are the same in Portuguese
     $script:same = 'AMA', 'Analysis Services', 'API Management', 'App Gateway (AGW)', 'App Insights', 'App Service Env', 'App Service Plan', 'Application Gateway',
-        'Application Insights', 'Azure Advisor', 'Azure Firewall', 'Azure Monitor Agent', 'Cache', 'Container Apps', 'Container Apps Env', 'Container Instances',
+        'Application Insights', 'Azure Advisor', 'Azure Firewall', 'Azure Monitor Agent', 'Backup', 'Cache', 'Container Apps', 'Container Apps Env', 'Container Instances',
         'Container Registry', 'Cosmos DB', 'Data Explorer', 'Databricks', 'DCEs', 'DCRs', 'DINE / Modify', 'Endpoint', 'Event Hub', 'ExpressRoute', 'Front Door',
-        'Front Door (AFD)', 'Function App', 'Gateways', 'HDInsight', 'Linux', 'Load Balancer', 'Load Balancer (ALB)', 'Log Analytics', 'Logs', 'Managed Grafana',
+        'Front Door (AFD)', 'Function App', 'Gateways', 'HDInsight', 'Item', 'Linux', 'Load Balancer', 'Load Balancer (ALB)', 'Log Analytics', 'Logs', 'Managed Grafana',
         'Managed Redis (Enterprise)', 'MySQL Flexible', 'NoSQL', 'NSG', 'Peering', 'Peerings', 'Peerings (', 'PostgreSQL Flexible', 'Service Fabric', 'SKU',
         'SQL Database', 'SQL Managed Instance', 'Standard', 'Static Web App', 'Status', 'Streams', 'Synapse', 'Table Storage', 'Tags', 'Total', 'Traffic Manager',
-        'vCores', 'VM + Arc', 'VMs', 'VNets', 'Web / App Service', 'Web / App Services', 'Web App', 'Windows', 'Workbooks', 'Workspace', "$([char]0x2197) Portal"
+        'vCores', 'VNet', 'VM + Arc', 'VMs', 'VNets', 'Web / App Service', 'Web / App Services', 'Web App', 'Windows', 'Workbooks', 'Workspace', "$([char]0x2197) Portal"
 }
 
 AfterAll { Set-AerLanguage 'en' }

@@ -796,6 +796,94 @@ function Get-AerFixRows {
     }
 }
 
+# Excel accepts names of up to 31 characters, and does not accept two that differ only in upper and lower case.
+function Get-AerSheetName {
+    param([string] $Name, [System.Collections.Generic.HashSet[string]] $Used)
+
+    $clean = ($Name -replace '[\[\]:*?/\\]', ' ' -replace '\s+', ' ').Trim(" '".ToCharArray())
+    foreach ($end in @('', " - $(Get-AerText 'details')") + (2..99 | ForEach-Object { " $_" })) {
+        $sheet = $clean.Substring(0, [math]::Min($clean.Length, 31 - $end.Length)).TrimEnd() + $end
+        if ($Used.Add($sheet)) { return $sheet }
+    }
+}
+
+# One sheet for each service, and one for each list that the network resources have, such as the rules of the NSGs.
+function Add-AerServiceSheets {
+    param($ReportData, [System.Collections.Generic.List[object]] $Sheets)
+
+    $used = [System.Collections.Generic.HashSet[string]]::new([string[]]@($Sheets.Name), [System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($service in (ConvertTo-AerArray (Get-AerValue (Get-AerValue $ReportData 'services') 'Services'))) {
+        $fields = @($service.Fields)
+        $columns = @([pscustomobject]@{ Header = 'Name'; Width = 34; Key = 'Name' }, [pscustomobject]@{ Header = 'Subscription'; Width = 30; Key = 'SubscriptionName' },
+            [pscustomobject]@{ Header = 'Resource Group'; Width = 26; Key = 'ResourceGroup' }, [pscustomobject]@{ Header = 'Region'; Width = 18; Key = 'Location' })
+        for ($i = 0; $i -lt $fields.Count; $i++) { $columns += [pscustomobject]@{ Header = $fields[$i]; Width = 24; Key = "f$i"; Tr = $true } }
+        $columns += [pscustomobject]@{ Header = 'Tags'; Width = 44; Key = 'Tags' }, [pscustomobject]@{ Header = 'Resource ID'; Width = 80; Key = 'Id' }
+
+        $tables = [ordered]@{}
+        $rows = foreach ($item in @($service.Items)) {
+            $row = [ordered]@{ Name = $item.Name; SubscriptionName = $item.SubscriptionName; ResourceGroup = $item.ResourceGroup; Location = $item.Location; Tags = Format-AerExportValue $item.Tags; Id = $item.Id }
+            foreach ($detail in @($item.Details)) { if ($detail) { $row["f$($fields.IndexOf($detail.label))"] = $detail.value } }
+            [pscustomobject]$row
+            if ($service.Type -notlike 'microsoft.network/*') { continue }
+            foreach ($table in @($item.Tables)) {
+                if (-not $table) { continue }
+                if (-not $tables.Contains($table.Label)) { $tables[$table.Label] = [System.Collections.Generic.List[object]]::new() }
+                foreach ($line in @($table.Rows)) { if ($line) { $tables[$table.Label].Add(($line | Select-Object @{ n = '_Owner'; e = { $item.Name } }, *)) } }
+            }
+        }
+        $title = Get-AerText $service.Service
+        $sheet = New-AerSimpleWorkbookSheet -Name $title -Title $service.Service -Subtitle 'Every resource of this service, with its properties.' -Columns $columns -Items @($rows)
+        $sheet.Name = Get-AerSheetName $title $used
+        $Sheets.Add($sheet)
+
+        foreach ($label in $tables.Keys) {
+            if (-not $tables[$label].Count) { continue }
+            $columns = foreach ($name in $tables[$label][0].PSObject.Properties.Name) { [pscustomobject]@{ Header = $(if ($name -eq '_Owner') { $service.Service } else { $name }); Width = 26; Key = $name; Tr = $name -ne '_Owner' } }
+            $sheet = New-AerSimpleWorkbookSheet -Name $label -Title "$title - $(Get-AerText $label)" -Columns @($columns) -Items @($tables[$label])
+            $sheet.Name = Get-AerSheetName "$(Get-AerText $label) - $title" $used
+            $Sheets.Add($sheet)
+        }
+    }
+}
+
+# Service Health, backup, quotas and reservations
+function Add-AerOperationsSheets {
+    param($ReportData, [System.Collections.Generic.List[object]] $Sheets)
+
+    $column = { param($Header, $Key, $Width = 24, [switch] $Tr) $c = [ordered]@{ Header = $Header; Width = $Width; Key = $Key }; if ($Tr) { $c.Tr = $true }; [pscustomobject]$c }
+    $name = & $column 'Name' 'Name' 34
+    $where = @((& $column 'Resource Group' 'ResourceGroup' 26), (& $column 'Region' 'Location' 18), (& $column 'Subscription' 'SubscriptionName' 30))
+    $list = { param($Section, $Key) ConvertTo-AerArray (Get-AerValue (Get-AerValue $ReportData $Section) $Key) }
+
+    if (Get-AerValue $ReportData 'serviceHealth') {
+        $events = & $list 'serviceHealth' 'Events' | Select-Object Type, Status, Title, TrackingId, Started, Ended, @{ n = 'Services'; e = { @($_.AzureServices) -join ', ' } }, @{ n = 'Regions'; e = { @($_.Regions) -join ', ' } }, @{ n = 'Subscriptions'; e = { @($_.Subscriptions) -join ', ' } }
+        $Sheets.Add((New-AerSimpleWorkbookSheet -Name 'Service Health' -Title 'Service Health' -Subtitle 'Azure Service Health in the last 90 days.' -Items @($events) -Columns @(
+            (& $column 'Title' 'Title' 60), (& $column 'Type' 'Type'), (& $column 'Status' 'Status' 14 -Tr), (& $column 'Services' 'Services' 34), (& $column 'Regions' 'Regions' 30)
+            (& $column 'Start' 'Started' 18), (& $column 'End' 'Ended' 18), (& $column 'Tracking ID' 'TrackingId' 16), (& $column 'Subscriptions' 'Subscriptions' 50))))
+        $Sheets.Add((New-AerSimpleWorkbookSheet -Name 'Retirements' -Title 'Retirements' -Items (& $list 'serviceHealth' 'Retirements') -Columns @(
+            (& $column 'Retires on' 'RetiresOn' 14), (& $column 'Service' 'Service' 34), (& $column 'Recommendation' 'Problem' 60), (& $column 'Recommended action' 'Solution' 60), (& $column 'Impact' 'Impact' 12 -Tr)
+            (& $column 'Resource' 'Resource' 34), (& $column 'Type' 'ResourceType' 40), (& $column 'Resource Group' 'ResourceGroup' 26), (& $column 'Subscription' 'SubscriptionName' 30), (& $column 'Resource ID' 'ResourceId' 80))))
+        $Sheets.Add((New-AerSimpleWorkbookSheet -Name 'Support Requests' -Title 'Support Requests' -Items (& $list 'serviceHealth' 'Tickets') -Columns @(
+            (& $column 'Request' 'Ticket' 20), (& $column 'Title' 'Title' 60), (& $column 'Service' 'Service' 34), (& $column 'Severity' 'Severity' 14 -Tr), (& $column 'Status' 'Status' 14 -Tr)
+            (& $column 'Support plan' 'SupportPlan' 20), (& $column 'Created on' 'CreatedOn' 18), (& $column 'Last change' 'LastChange' 18), (& $column 'Subscription' 'SubscriptionName' 30))))
+    }
+    if (Get-AerValue $ReportData 'backup') {
+        $Sheets.Add((New-AerSimpleWorkbookSheet -Name 'Backup' -Title 'Protected Items' -Items (& $list 'backup' 'Items') -Columns @(
+            $name, (& $column 'Workload' 'Workload'), (& $column 'Vault' 'Vault' 30), (& $column 'Backup policy' 'BackupPolicy' 30), (& $column 'State' 'State' 22 -Tr), (& $column 'Health' 'Health' 18 -Tr)
+            (& $column 'Last backup' 'LastStatus' 18 -Tr), (& $column 'Last recovery point' 'LastPoint' 20), (& $column 'Resource Group' 'ResourceGroup' 26), (& $column 'Subscription' 'SubscriptionName' 30))))
+        if ($null -ne (Get-AerValue $ReportData.backup 'Unprotected')) {
+            $Sheets.Add((New-AerSimpleWorkbookSheet -Name 'Unprotected Machines' -Title 'Virtual Machines without a Backup' -Items (& $list 'backup' 'Unprotected') -Columns (@($name) + $where + (& $column 'Resource ID' 'Id' 80))))
+        }
+    }
+    if (Get-AerValue $ReportData 'capacity') {
+        $Sheets.Add((New-AerSimpleWorkbookSheet -Name 'Quotas' -Title 'Compute Quotas in Use' -Items (& $list 'capacity' 'Quotas') -Columns @(
+            (& $column 'Quota' 'Quota' 44), (& $column 'Region' 'Location' 18), (& $column 'Used' 'Used' 12), (& $column 'Limit' 'Limit' 12), (& $column '%' 'Percent' 10), (& $column 'Subscription' 'SubscriptionName' 30))))
+        $Sheets.Add((New-AerSimpleWorkbookSheet -Name 'Reservations' -Title 'Recommended Reservations' -Items (& $list 'capacity' 'Reservations') -Columns @(
+            (& $column 'SKU' 'Sku' 28), (& $column 'Type' 'ResourceType'), (& $column 'Region' 'Location' 18), (& $column 'Term' 'Term' 10), (& $column 'Quantity' 'Quantity' 12), (& $column 'Cost now' 'CostNow' 18)
+            (& $column 'Cost reserved' 'CostReserved' 18), (& $column 'Saving' 'Savings' 18), (& $column 'Currency' 'Currency' 12), (& $column 'Period' 'LookBack' 16), (& $column 'Subscription' 'SubscriptionName' 30))))
+    }
+}
+
 function New-AerWorkbookSheets {
     param($ReportData)
 
@@ -1009,6 +1097,9 @@ function New-AerWorkbookSheets {
         [pscustomobject]@{ Header = 'Remediation'; Width = 74; Expression = { param($r) [System.Net.WebUtility]::HtmlDecode(("$(Get-AerValue $r 'Remediation')" -replace '<[^>]+>', ' ')).Trim() } },
         [pscustomobject]@{ Header = 'Resource ID'; Width = 80; Key = 'ResourceId' }
     ) -Items (ConvertTo-AerArray (Get-AerValue $def 'Recommendations'))))
+
+    Add-AerOperationsSheets -ReportData $ReportData -Sheets $sheets
+    Add-AerServiceSheets -ReportData $ReportData -Sheets $sheets
 
     $sheets.Add((New-AerSimpleWorkbookSheet -Name 'Collection Errors' -Title 'Collection Errors' -Subtitle 'Collector failures captured during report generation.' -Columns @(
         [pscustomobject]@{ Header = 'Collector'; Width = 24; Key = 'Collector' },

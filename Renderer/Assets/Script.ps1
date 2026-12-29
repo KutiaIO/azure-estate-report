@@ -19,7 +19,11 @@ function Get-AerThemeJs {
 function Get-AerAppJs {
     # The strings of the language of the report, when it is not English
     $strings = if ($script:AerStrings -and $script:AerStrings.Count) { 'window.AerStrings = ' + ($script:AerStrings | ConvertTo-Json -Compress) + ";`n" } else { '' }
-    return $strings + @'
+    # The icons, for the panel with the details and for the diagrams
+    $icons = [ordered]@{}
+    foreach ($name in ($script:AerIcons.Keys | Sort-Object)) { $icons[$name] = $script:AerIcons[$name] }
+    $strings += 'window.AerIcons = ' + ($icons | ConvertTo-Json -Compress -EscapeHandling Default) + ";`n"
+    $script = @'
 (function () {
   var d    = window.AerData || {};
   var inv  = d.inventory || {};
@@ -33,6 +37,7 @@ function Get-AerAppJs {
   var meta = d.metadata  || {};
   var tenant = meta.TenantDomain || '';
   var portal = meta.PortalUrl || 'https://portal.azure.com';
+  var ICONS = window.AerIcons || {};
 
   /* ── Language ─────────────────────────────────────────────────────── */
   /* Text for people goes inside T(), in English. Renderer/Assets/Strings.ps1 has the translations. */
@@ -183,7 +188,8 @@ function Get-AerAppJs {
     applications: 'applications', webapps: 'applicationServices', functions: 'applicationServices', containers: 'applicationServices', integration: 'applicationServices', aks: 'applicationServices',
     network: 'network', vnets: 'vnets', loadbalancers: 'loadBalancers', observability: 'observability', diagsettings: 'diagnosticSettings', amadcr: 'dataCollection', obsinventory: 'obsInventory',
     policy: 'policy', policyexemptions: 'policy', policyremediation: 'policy', securityoverview: 'defender', securityrecommendations: 'defender', security: 'security', cost: 'cost',
-    spend: 'spend', score: 'score', tags: 'tagCompliance'
+    spend: 'spend', score: 'score', tags: 'tagCompliance',
+    services: 'services', topology: 'topology', servicehealth: 'serviceHealth', backup: 'backup', capacity: 'capacity'
   };
   var NOT_COLLECTED = '<div class="empty-state">' + T('Not collected. This section failed in this run.') + '</div>';
   function banner(html) {
@@ -213,7 +219,8 @@ function Get-AerAppJs {
       banner('<strong>' + errs.length + (errs.length === 1 ? ' ' + T('section') : ' ' + T('sections')) + ' ' + T('could not be collected.') + '</strong> ' + T('The rest of the report is complete.') + errorList());
   }
   /* names of the collectors that differ from the names of the sections */
-  var COLLECTOR = { virtualMachines: 'vm', virtualMachineScaleSets: 'vmss', databases: 'database', relationalDatabases: 'relational', applications: 'application', applicationServices: 'appservices' };
+  var COLLECTOR = { virtualMachines: 'vm', virtualMachineScaleSets: 'vmss', databases: 'database', relationalDatabases: 'relational', applications: 'application', applicationServices: 'appservices',
+    topology: 'services', serviceHealth: 'operations', backup: 'operations', capacity: 'operations' };
   function errorList(section) {
     var name = String(COLLECTOR[section] || section || '').toLowerCase();
     var list = section ? errs.filter(function (e) { return String(e.Collector).toLowerCase() === name; }) : errs;
@@ -807,8 +814,8 @@ function Get-AerAppJs {
       } else {
         tbody.innerHTML = slice.map(function (row, idx) {
           var cells = cfg.renderCells(row).slice();
-          if (cfg.detail) cells[0] = '<span class="row-chevron">&#9656;</span>' + cells[0];
-          var attr = cfg.detail ? ' class="data-row" data-idx="' + idx + '"' : '';
+          if (cfg.detail) cells[0] = rowToggle(cfg) + cells[0];
+          var attr = cfg.detail ? ' class="data-row" tabindex="0" data-idx="' + idx + '"' : '';
           return '<tr' + attr + '>' + cells.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>';
         }).join('');
       }
@@ -816,20 +823,12 @@ function Get-AerAppJs {
     }
 
     if (cfg.detail) {
-      tbody.addEventListener('click', function (e) {
-        var tr = e.target.closest('tr.data-row');
-        if (!tr) return;
-        var idx = parseInt(tr.getAttribute('data-idx'), 10);
-        var next = tr.nextElementSibling;
-        if (next && next.classList.contains('detail-row')) {
-          next.parentNode.removeChild(next);
-          tr.classList.remove('expanded');
-        } else {
-          tr.classList.add('expanded');
-          var dr = document.createElement('tr');
-          dr.className = 'detail-row';
-          dr.innerHTML = '<td colspan="' + cfg.colspan + '">' + cfg.detail(slice[idx]) + '</td>';
-          tr.parentNode.insertBefore(dr, tr.nextSibling);
+      var labels = Array.prototype.map.call(tbody.parentNode.querySelectorAll('thead th'), function (th) { return th.textContent; });
+      bindRows(tbody, {
+        colspan: cfg.colspan, detail: cfg.detail,
+        rowAt: function (tr) { return slice[+tr.getAttribute('data-idx')]; },
+        entry: function (row) {
+          return { title: row.Name, id: '', html: cfg.detail(row), summary: cfg.renderCells(row).map(function (html, i) { return { label: labels[i], html: html }; }) };
         }
       });
     }
@@ -1162,7 +1161,8 @@ function Get-AerAppJs {
     var bg = cssColor('--surface');
     var img = new Image();
     img.onload = function () {
-      var s = 2, c = document.createElement('canvas');
+      /* a canvas has a limit of size */
+      var s = Math.min(2, 16000 / Math.max(W, H)), c = document.createElement('canvas');
       c.width = W * s; c.height = H * s;
       var ctx = c.getContext('2d');
       ctx.fillStyle = bg; ctx.fillRect(0, 0, c.width, c.height);
@@ -1260,9 +1260,9 @@ function Get-AerAppJs {
           (cfg.emptyText || T('No items match the current filters.')) + '</div></td></tr>';
       } else {
         tbody.innerHTML = currentSlice.map(function (row, idx) {
-          return '<tr class="data-row" data-idx="' + idx + '">' + COLS.map(function (c, ci) {
+          return '<tr class="data-row" tabindex="0" data-idx="' + idx + '">' + COLS.map(function (c, ci) {
             var inner = c.render ? c.render(row) : esc(row[c.key] == null || row[c.key] === '' ? '—' : wordOf(c, row[c.key]));
-            var chevron = (ci === 0 && cfg.detail) ? '<span class="row-chevron">&#9656;</span>' : '';
+            var chevron = ci === 0 ? rowToggle(cfg) : '';
             var titleAttr = c.render ? '' : ' title="' + esc(wordOf(c, row[c.key])) + '"';
             return '<td data-col="' + c.key + '"' + titleAttr + '>' + chevron + inner + '</td>';
           }).join('') + '</tr>';
@@ -1295,34 +1295,18 @@ function Get-AerAppJs {
       if (clearAll) clearAll.addEventListener('click', function () { filters = {}; page = 0; render(); });
     }
 
-    /* accordion */
-    if (cfg.detail) {
-      tbody.addEventListener('click', function (e) {
-        if (e.target.closest('.portal-btn')) return;
-        if (e.target.closest('.copy-btn')) {
-          var txt = e.target.getAttribute('data-copy');
-          copyText(txt);
-          var orig = e.target.textContent;
-          e.target.textContent = T('Copied!');
-          setTimeout(function () { e.target.textContent = orig; }, 1200);
-          return;
-        }
-        var tr = e.target.closest('tr.data-row');
-        if (!tr) return;
-        var idx = parseInt(tr.getAttribute('data-idx'), 10);
-        var next = tr.nextElementSibling;
-        if (next && next.classList.contains('detail-row')) {
-          next.parentNode.removeChild(next);
-          tr.classList.remove('expanded');
-        } else {
-          tr.classList.add('expanded');
-          var dr = document.createElement('tr');
-          dr.className = 'detail-row';
-          dr.innerHTML = '<td colspan="' + COLS.length + '">' + cfg.detail(currentSlice[idx]) + '</td>';
-          tr.parentNode.insertBefore(dr, tr.nextSibling);
-        }
-      });
-    }
+    /* the panel at the side, and the details under the row */
+    bindRows(tbody, {
+      colspan: COLS.length, detail: cfg.detail,
+      rowAt: function (tr) { return currentSlice[+tr.getAttribute('data-idx')]; },
+      entry: function (row) {
+        var id = row.id || row.resourceId || '', title = row.name || row.resource || row.title || row.problem || row.assignment || row.machine || row[COLS[0].key];
+        return {
+          title: title, id: id, html: cfg.detail ? cfg.detail(row) : '',
+          summary: COLS.filter(function (c) { return c.label && !(row[c.key] == null || row[c.key] === '' || row[c.key] === '—'); }).map(function (c) { return { label: c.label, html: c.render ? c.render(row) : esc(wordOf(c, row[c.key])) }; })
+        };
+      }
+    });
 
     /* filter dropdown (multi-select + search) */
     var dropdown = el('div', 'filter-dropdown');
@@ -3233,7 +3217,9 @@ function Get-AerAppJs {
     }
   });
 
+  /*parts*/
   showCollectionState();
 })();
 '@
+    return $strings + $script.Replace('/*parts*/', (Get-AerDetailsJs) + (Get-AerTopologyJs))
 }

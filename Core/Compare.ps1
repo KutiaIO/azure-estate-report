@@ -134,12 +134,30 @@ function Get-AerReportChanges {
     }
 }
 
+# The used capacity comes from the metrics, so the Services collector does not have it.
+function Add-AerStorageCapacity {
+    param([Parameter(Mandatory)] $ReportData)
+
+    $label = 'Used capacity (GB)'
+    $used = @{}
+    foreach ($account in @(Get-AerPathValue $ReportData 'capacity.Storage')) { if ($account.Id) { $used["$($account.Id)".ToLowerInvariant()] = $account.UsedGB } }
+    if (-not $used.Count) { return }
+    foreach ($service in @(Get-AerPathValue $ReportData 'services.Services' | Where-Object Type -eq 'microsoft.storage/storageaccounts')) {
+        if ($service.Fields -notcontains $label) { $service.Fields = @($service.Fields) + $label }
+        foreach ($item in @($service.Items)) {
+            $value = $used["$($item.Id)".ToLowerInvariant()]
+            if ($null -ne $value -and @($item.Details).label -notcontains $label) { $item.Details = @($item.Details) + [pscustomobject]@{ label = $label; value = "$value" } }
+        }
+    }
+}
+
 # Last step before the pages are written: the comparison needs the real names, so it runs first.
 function Complete-AerReportData {
     param([Parameter(Mandatory)] $ReportData, $PreviousData, $TagRules, [switch] $Anonymize)
 
     foreach ($name in 'spend', 'cost', 'inventory') { if (-not $ReportData.PSObject.Properties[$name]) { $ReportData | Add-Member -NotePropertyName $name -NotePropertyValue $null } }
     Add-AerSavings -ReportData $ReportData
+    Add-AerStorageCapacity -ReportData $ReportData
     $tags = if ($ReportData.inventory) { Get-AerTagCompliance -Resources $ReportData.inventory.ResourceList -Rules $TagRules -SubscriptionMap $ReportData.inventory.SubscriptionMap } else { $null }
     $ReportData | Add-Member -NotePropertyName tagCompliance -NotePropertyValue $tags -Force
     $ReportData | Add-Member -NotePropertyName score -NotePropertyValue (Get-AerScore -ReportData $ReportData -PreviousData $PreviousData) -Force
