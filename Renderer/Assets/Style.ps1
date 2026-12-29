@@ -397,6 +397,7 @@ table.aer-table{width:100%;min-width:900px;border-collapse:separate;border-spaci
 .topo-wrap.dragging{cursor:grabbing}
 .topo-hit{cursor:pointer;outline:0}
 .topo-hit:is(:hover,:focus-visible)>rect:first-of-type{stroke:var(--ac);stroke-width:2}
+.topo-near>rect:first-of-type{stroke:var(--c2);stroke-width:2.5}
 .topo-found>rect:first-of-type{stroke:var(--hot);stroke-width:3}
 
 /* ── Narrow screens: the menu becomes a drawer ───────────────────────── */

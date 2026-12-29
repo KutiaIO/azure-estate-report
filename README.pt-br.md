@@ -218,7 +218,7 @@ Invoke-AerReport -SampleData -OutputPath .\aer-sample -OpenReport
 ```
 
 ```
-  AER · Azure Estate Report v0.3.1
+  AER · Azure Estate Report v0.3.2
   ──────────────────────────────────────────────
   ▶ Resolving Azure context…
   ✓ Signed in as voce@contoso.com  tenant: contoso.onmicrosoft.com

@@ -2,6 +2,17 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a minor version can change options and pages.
 
+## v0.3.2 - 2026-12-29
+
+New:
+
+- Topology: each network shows its number of peerings. With many peerings between spokes, the diagram shows the lines of the network under the pointer, or of the selected one. A list on the toolbar shows all of them.
+
+Fixed:
+
+- The Excel workbook failed when a sheet had more than 26 columns, with "Cannot convert value 65 to type System.Char".
+- Topology: the lines of the peerings go between the networks, and no longer over their names and subnets.
+
 ## v0.3.1 - 2026-12-29
 
 New:

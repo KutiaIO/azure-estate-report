@@ -129,6 +129,12 @@ Describe 'Operations collector' {
     }
 }
 
+Describe 'Columns of the workbook' {
+    It 'names column <Index> as <Letters>' -ForEach @(
+        @{ Index = 1; Letters = 'A' }, @{ Index = 26; Letters = 'Z' }, @{ Index = 27; Letters = 'AA' }, @{ Index = 53; Letters = 'BA' }, @{ Index = 703; Letters = 'AAA' }
+    ) { ConvertTo-AerColumnLetter $Index | Should -Be $Letters }
+}
+
 Describe 'Support requests' {
     BeforeEach { Mock Invoke-AerArgQuery { } }
 

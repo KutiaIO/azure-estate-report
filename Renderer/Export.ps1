@@ -167,11 +167,12 @@ function New-AerSheetRow {
 function ConvertTo-AerColumnLetter {
     param([int] $Index)
 
-    $n = $Index
+    # A division gives a double, which does not convert to a letter. From column 27 on this made the export fail.
+    [int] $n = $Index
     $letters = ''
     while ($n -gt 0) {
-        $m = ($n - 1) % 26
-        $letters = [char](65 + $m) + $letters
+        [int] $m = ($n - 1) % 26
+        $letters = [string][char](65 + $m) + $letters
         $n = [math]::Floor(($n - $m) / 26)
     }
     return $letters

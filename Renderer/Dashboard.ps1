@@ -293,6 +293,7 @@ function Get-AerPageContent {
             <button class="graph-filter-btn" id="topo-f-rg" type="button">&#9662; Resource Group</button>
             <button class="graph-filter-btn" id="topo-f-name" type="button">&#9662; Name</button>
             <select class="field" id="topo-level" aria-label="Level of detail"><option value="networks">Only networks</option><option value="subnets">Networks and subnets</option><option value="resources">Networks, subnets and resources</option></select>
+            <select class="field" id="topo-peers" aria-label="Other peerings" style="display:none"><option value="one">Peerings of one network</option><option value="all">All the peerings</option></select>
             <div class="table-search topo-search"><span class="table-search-icon">$(Get-AerIcon search 14)</span><input type="text" id="topo-search" placeholder="Find in the diagram"/></div>
             <span class="cell-muted" id="topo-found" aria-live="polite"></span>
           </div>
@@ -311,7 +312,8 @@ function Get-AerPageContent {
           <span class="graph-legend-item"><span class="graph-line" style="border-color:var(--ok)"></span>Connected</span>
           <span class="graph-legend-item"><span class="graph-line gw"></span>Peering with gateway transit</span>
           <span class="graph-legend-item"><span class="graph-line" style="border-color:var(--err);border-top-style:dashed"></span>Not connected</span>
-          <span class="graph-legend-item"><span class="graph-line" style="border-color:var(--c2);border-top-style:dashed"></span>Peering between networks of different hubs</span>
+          <span class="graph-legend-item"><span class="graph-line" style="border-color:var(--c2);border-top-style:dashed"></span>Other peerings, such as between two spokes</span>
+          <span class="graph-legend-item" id="topo-peers-note" style="display:none"></span>
         </div>
         <div class="graph-legend" id="topo-legend-lb" style="display:none">
           <span class="graph-legend-item"><span class="status-dot ok"></span>Online: the endpoint answers the health check</span>
