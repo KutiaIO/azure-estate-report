@@ -19,7 +19,9 @@ function Get-AerSubscriptionCost {
     param(
         [Parameter(Mandatory)] [string]   $SubscriptionId,
         [Parameter(Mandatory)] [datetime] $From,
-        [Parameter(Mandatory)] [datetime] $To
+        [Parameter(Mandatory)] [datetime] $To,
+        # No more waiting for Cost Management after this time
+        [datetime] $WaitUntil = [datetime]::MaxValue
     )
 
     # CostUSD is not available for every type of agreement, so the second try asks for the billed cost only.
@@ -48,7 +50,7 @@ function Get-AerSubscriptionCost {
         while ($path) {
             $response = Invoke-AzRestMethod -Method POST -Path $path -Payload $body -ErrorAction Stop
             $status = [int]$response.StatusCode
-            if ($status -eq 429 -and $tries -lt 5) {
+            if ($status -eq 429 -and $tries -lt 5 -and [datetime]::UtcNow -lt $WaitUntil) {
                 $tries++
                 Start-Sleep -Seconds (Get-AerRetryAfter $response)
                 continue
@@ -97,7 +99,8 @@ function Get-AerSpend {
         [Parameter(Mandatory)] [string[]] $SubscriptionIds,
         $SubscriptionMap,
         [ValidateSet('Billing', 'USD')] [string] $Currency = 'Billing',
-        [datetime] $Today = [datetime]::UtcNow
+        [datetime] $Today = [datetime]::UtcNow,
+        [int] $MaxWaitMinutes = 10
     )
 
     $names = @{}
@@ -108,10 +111,12 @@ function Get-AerSpend {
     $from = $to.AddDays(-29)
     $bySub  = [ordered]@{}
     $failed = [System.Collections.Generic.List[object]]::new()
+    # Cost Management limits the calls. With many subscriptions the waits add up, so they have a limit for all of them.
+    $waitUntil = [datetime]::UtcNow.AddMinutes($MaxWaitMinutes)
     foreach ($sub in $SubscriptionIds) {
         $name = $names[$sub.ToLowerInvariant()] ?? $sub
         try {
-            $result = Get-AerSubscriptionCost -SubscriptionId $sub -From $from -To $to
+            $result = Get-AerSubscriptionCost -SubscriptionId $sub -From $from -To $to -WaitUntil $waitUntil
             if ($result.Error) { $failed.Add([pscustomobject]@{ SubscriptionName = $name; Message = $result.Error }) }
             else { $bySub[$sub] = $result.Rows }
         } catch {

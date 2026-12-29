@@ -441,8 +441,11 @@ function Invoke-AerReport {
 
     # ── Phase 2 — Parallel data collection ───────────────────────────────────
     Write-AerMsg '▶' Cyan 'Collecting estate data…' "$($collectors.Count) collectors · parallelism $MaxParallelCollectors"
-    $results    = $collectors | ForEach-Object -Parallel {
+    $running    = [System.Collections.Concurrent.ConcurrentDictionary[string, bool]]::new()
+    $job        = $collectors | ForEach-Object -Parallel {
         $name       = $_
+        $active     = $using:running
+        $active[$name] = $true
         $subIds     = $using:subIds
         $subMap     = $using:subMap
         $errBag     = $using:collectionErrors
@@ -521,7 +524,24 @@ function Invoke-AerReport {
             })
             [pscustomobject]@{ Name = $name; Data = $null; Error = $_.Exception.Message }
         }
-    } -ThrottleLimit $MaxParallelCollectors
+        finally { $null = $active.TryRemove($name, [ref] $false) }
+    } -ThrottleLimit $MaxParallelCollectors -AsJob
+
+    # Large environments take minutes, so the window shows what is still running.
+    $results = [System.Collections.Generic.List[object]]::new()
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
+    try {
+        do {
+            $done = $null -ne (Wait-Job -Job $job -Timeout 1)
+            foreach ($r in @(Receive-Job -Job $job)) { if ($r) { $results.Add($r) } }
+            Write-Progress -Activity 'Collecting estate data' -PercentComplete ([math]::Min(100, 100 * $results.Count / $collectors.Count)) -Status (
+                '{0} of {1} · {2:mm\:ss} · {3}' -f $results.Count, $collectors.Count, $clock.Elapsed, (@($running.Keys | Sort-Object) -join ', '))
+        } until ($done)
+    }
+    finally {
+        Write-Progress -Activity 'Collecting estate data' -Completed
+        Remove-Job -Job $job -Force
+    }
 
     # Per-collector status (success roll-up + any failures, full traces under -Verbose)
     $okCount = @($results | Where-Object { -not $_.Error }).Count

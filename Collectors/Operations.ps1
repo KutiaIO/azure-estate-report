@@ -25,7 +25,7 @@ function Get-AerOperations {
         catch { Write-Warning "[Operations:$Name] $($_.Exception.Message)"; $failed[$Group].Add($Name); return $null }
     }
     # Runs one request for each key of the map, and gives the answers that have content.
-    function Get-Batch([string] $Name, $Urls) {
+    function Get-Batch([string] $Name, $Urls, [string] $Group = 'capacity') {
         $requests = [System.Collections.Generic.List[object]]::new()
         foreach ($key in $Urls.Keys) { $requests.Add([ordered]@{ httpMethod = 'GET'; name = "$key"; url = $Urls[$key] }) }
         if (-not $requests.Count) { return @{} }
@@ -37,7 +37,7 @@ function Get-AerOperations {
             if ($status -eq 200) { $good[$request.name] = $answer.content }
             elseif ($status -notin 204, 404) { $bad++ }
         }
-        if ($bad -and $Name) { $failed['capacity'].Add($Name) }
+        if ($bad -and $Name) { $failed[$Group].Add($Name); Write-Warning "[Operations:$Name] $bad of $($requests.Count) requests failed." }
         return $good
     }
 
@@ -77,13 +77,22 @@ advisorresources
         }
     }
 
-    $tickets = Get-Part 'health' 'Support requests' @'
-supportresources
-| where type =~ 'microsoft.support/supporttickets'
-| project id, subscriptionId, ticket = tostring(properties.supportTicketId), title = tostring(properties.title), service = tostring(properties.serviceDisplayName), severity = tostring(properties.severity), status = tostring(properties.status), plan = tostring(properties.supportPlanType), created = tostring(properties.createdDate), modified = tostring(properties.modifiedDate)
-'@
-    $ticketList = foreach ($t in @($tickets | Where-Object { $_ })) {
-        [pscustomobject]@{ Ticket = $t.ticket; Title = $t.title; Service = $t.service; Severity = $t.severity; Status = $t.status; SupportPlan = $t.plan; CreatedOn = Format-Day $t.created; LastChange = Format-Day $t.modified; SubscriptionName = Get-SubName $t.subscriptionId }
+    # The support service itself answers better than Resource Graph, which can refuse the table with a bad request.
+    # It keeps the requests for 18 months, and fails when asked for older ones.
+    $since = [datetime]::UtcNow.AddMonths(-12).ToString('yyyy-MM-ddTHH:mm:ssZ')
+    $urls = [ordered]@{}
+    foreach ($sub in $SubscriptionIds) { $urls[$sub] = "/subscriptions/$sub/providers/Microsoft.Support/supportTickets?api-version=2024-04-01&`$top=100&`$filter=createdDate%20ge%20$since" }
+    $ticketList = for ($page = 0; $page -lt 10 -and $urls.Count; $page++) {
+        $answers = Get-Batch 'Support requests' $urls 'health'
+        $urls = [ordered]@{}
+        foreach ($sub in $answers.Keys) {
+            foreach ($t in @($answers[$sub].value)) {
+                if (-not $t) { continue }
+                $p = $t.properties
+                [pscustomobject]@{ Ticket = "$($p.supportTicketId)"; Title = "$($p.title)"; Service = "$($p.serviceDisplayName)"; Severity = "$($p.severity)"; Status = "$($p.status)"; SupportPlan = "$($p.supportPlanType)"; CreatedOn = Format-Day $p.createdDate; LastChange = Format-Day $p.modifiedDate; SubscriptionName = Get-SubName $sub }
+            }
+            if ($answers[$sub].nextLink) { $urls[$sub] = ([uri]$answers[$sub].nextLink).PathAndQuery }
+        }
     }
 
     # ── Backup ───────────────────────────────────────────────────────────────

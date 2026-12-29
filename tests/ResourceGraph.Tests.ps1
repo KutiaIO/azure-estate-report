@@ -71,6 +71,15 @@ Describe 'Invoke-AerArgQuery' {
         { Invoke-AerArgQuery -Query 'resources' -SubscriptionIds @('sub-aaa') } | Should -Throw
     }
 
+    It 'says why Azure refused the query' {
+        Mock Search-AzGraph {
+            $e = [System.Exception]::new('BadRequest')
+            $e | Add-Member -NotePropertyName Response -NotePropertyValue ([pscustomobject]@{ Content = '{"error":{"details":[{"message":"Table x is invalid"}]}}' })
+            throw $e
+        }
+        { Invoke-AerArgQuery -Query 'x' -SubscriptionIds @('sub-aaa') } | Should -Throw 'BadRequest Table x is invalid'
+    }
+
     It 'returns nothing when there are no rows' {
         Mock Search-AzGraph { }
         $result = @(Invoke-AerArgQuery -Query 'resources' -SubscriptionIds @('sub-aaa'))

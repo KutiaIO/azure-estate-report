@@ -1,3 +1,15 @@
+# The message of Search-AzGraph has only the status, such as BadRequest. The answer of Azure says what is wrong.
+function Get-AerArgError {
+    param($ErrorRecord)
+    $exception = $ErrorRecord.Exception
+    $details = @($exception.Body.Error.Details.Message | Where-Object { $_ })
+    if (-not $details.Count -and $exception.Response.Content) {
+        $details = try { @(($exception.Response.Content | ConvertFrom-Json).error.details.message | Where-Object { $_ }) } catch { @() }
+    }
+    $details = @($details | Where-Object { $exception.Message -notlike "*$_*" } | Select-Object -Unique -First 2)
+    (@($exception.Message) + $details) -join ' '
+}
+
 function Invoke-AerArgQuery {
     [CmdletBinding()]
     param(
@@ -22,7 +34,12 @@ function Invoke-AerArgQuery {
 
         # Search-AzGraph returns one response object that holds the rows of the page, so @(...).Count
         # is 1 and not the number of rows. Read the rows out of it before counting them.
-        $response = Search-AzGraph @params
+        try { $response = Search-AzGraph @params }
+        catch {
+            $message = Get-AerArgError $_
+            if ($message -eq $_.Exception.Message) { throw }
+            throw [System.Exception]::new($message, $_.Exception)
+        }
         $rowsInPage = 0
         foreach ($row in $response) {
             if ($null -eq $row) { continue }

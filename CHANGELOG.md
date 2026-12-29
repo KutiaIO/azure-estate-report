@@ -2,6 +2,18 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a minor version can change options and pages.
 
+## v0.3.1 - 2026-12-29
+
+New:
+
+- While it collects, `Invoke-AerReport` shows how many of the collectors ended, the time, and which ones are still running.
+
+Fixed:
+
+- The support requests of the last 12 months come from the support service. Azure Resource Graph refused the query with a bad request.
+- With many subscriptions, the report waits up to 10 minutes in total for the limits of Cost Management. It could wait much longer without a word. The Cost page names the subscriptions that were not read.
+- A query that Azure Resource Graph refuses shows the reason, and not only "BadRequest".
+
 ## v0.3.0 - 2026-12-29
 
 New:

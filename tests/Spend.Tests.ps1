@@ -64,6 +64,13 @@ Describe 'Get-AerSpend' {
         Should -Invoke Start-Sleep -Times 1 -Exactly -ParameterFilter { $Seconds -eq 7 }
     }
 
+    It 'stops waiting for Cost Management when the time for all the subscriptions ended' {
+        Mock Start-Sleep { }
+        Mock Invoke-AzRestMethod { [pscustomobject]@{ StatusCode = 429; Content = ''; Headers = $null } }
+        { Get-AerSpend -SubscriptionIds 'sub-1', 'sub-2' -MaxWaitMinutes 0 } | Should -Throw '*Too many requests*'
+        Should -Invoke Start-Sleep -Times 0 -Exactly
+    }
+
     It 'reads every page of the answer' {
         Mock Invoke-AzRestMethod {
             if ($Path -match 'skiptoken') { New-CostAnswer @(, @(2.0, 2.0, $disk, 'Storage', 'USD')) }

@@ -129,6 +129,33 @@ Describe 'Operations collector' {
     }
 }
 
+Describe 'Support requests' {
+    BeforeEach { Mock Invoke-AerArgQuery { } }
+
+    It 'reads every page of each subscription' {
+        Mock Invoke-AerArmBatch {
+            $out = @{}
+            foreach ($r in $Requests) {
+                $content = if ($r.url -like '*supportTickets*page2*') { '{"value":[{"properties":{"supportTicketId":"2","title":"b","status":"Closed","createdDate":"2026-01-02T10:00:00Z"}}]}' }
+                    elseif ($r.url -like '*supportTickets*') { '{"value":[{"properties":{"supportTicketId":"1","title":"a","status":"Open","createdDate":"2026-01-03T10:00:00Z"}}],"nextLink":"https://management.azure.com/subscriptions/x/providers/Microsoft.Support/supportTickets?page2"}' }
+                    else { '{"value":[]}' }
+                $out[$r.name] = [pscustomobject]@{ httpStatusCode = 200; content = ($content | ConvertFrom-Json) }
+            }
+            $out
+        }
+        $health = (Get-AerOperations @Scope).ServiceHealth
+        $health.Tickets.Ticket | Should -Be @('1', '2')
+        $health.Tickets[0].SubscriptionName | Should -Be 'Production'
+        $health.FailedChecks.Count | Should -Be 0
+        Should -Invoke Invoke-AerArgQuery -Times 0 -Exactly -ParameterFilter { $Query -like '*supportresources*' }
+    }
+
+    It 'says on the page that they were not read' {
+        Mock Invoke-AerArmBatch { $out = @{}; foreach ($r in $Requests) { $out[$r.name] = [pscustomobject]@{ httpStatusCode = $(if ($r.url -like '*supportTickets*') { 403 } else { 200 }); content = $null } }; $out }
+        (Get-AerOperations @Scope -WarningAction SilentlyContinue).ServiceHealth.FailedChecks | Should -Be @('Support requests')
+    }
+}
+
 Describe 'Report with the services' {
     BeforeAll { $script:Data = Complete-AerReportData -ReportData (New-AerSampleReportData) }
 
