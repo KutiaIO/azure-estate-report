@@ -220,21 +220,22 @@ function New-AerSimpleWorkbookSheet {
     if ($data.Count -eq 0) {
         $rows.Add((New-AerSheetRow -Cells @((New-AerCell (Get-AerText 'No data available') 'muted'))))
     } else {
+        # A large environment has more than 100,000 rows here, so this loop calls no function and makes no object for a cell.
+        # A row of plain values gets its styles when it is written.
+        $keys = @($Columns | ForEach-Object { "$($_.Key)" })
+        $expressions = @($Columns | ForEach-Object { if ($_.PSObject.Properties['Expression']) { $_.Expression } else { $null } })
+        $words = @($Columns | ForEach-Object { [bool]$_.PSObject.Properties['Tr'] })
         foreach ($item in $data) {
-            $cells = @()
-            foreach ($col in $Columns) {
-                $value = if ($col.PSObject.Properties['Expression']) {
-                    & $col.Expression $item
-                } else {
-                    Get-AerValue -Object $item -Name $col.Key
-                }
+            $cells = [object[]]::new($colCount)
+            for ($c = 0; $c -lt $colCount; $c++) {
+                $value = if ($expressions[$c]) { & $expressions[$c] $item }
+                    elseif ($item -is [System.Collections.IDictionary]) { $item[$keys[$c]] }
+                    else { $item.($keys[$c]) }
                 # Tr: the values are words of this report, and not names
-                if ($value -is [string] -and $col.PSObject.Properties['Tr']) { $value = Get-AerText $value }
-                $style = if ($value -is [byte] -or $value -is [int16] -or $value -is [int32] -or $value -is [int64] -or
-                    $value -is [decimal] -or $value -is [double] -or $value -is [single]) { 'number' } else { 'cell' }
-                $cells += New-AerCell $value $style
+                if ($words[$c] -and $value -is [string]) { $value = Get-AerText $value }
+                $cells[$c] = $value ?? ''
             }
-            $rows.Add((New-AerSheetRow -Cells $cells))
+            $rows.Add($cells)
         }
     }
 
@@ -621,7 +622,7 @@ function New-AerDashboardWorkbookSheet {
     $vmTotal = [int](Get-AerValue $vm 'TotalVMs' 0) + [int](Get-AerValue $vmss 'TotalInstances' 0)
     $findings = [int](Get-AerValue $sec 'TotalGaps' 0) + [int](Get-AerValue $cost 'TotalWastedResources' 0)
     $highFindings = [int]((ConvertTo-AerArray (Get-AerValue $sec 'Items') | Where-Object { "$(Get-AerValue $_ 'Severity')" -match 'Critical|High' } | Measure-Object Count -Sum).Sum ?? 0)
-    $highFindings += @(ConvertTo-AerArray (Get-AerValue $def 'Recommendations') | Where-Object { "$(Get-AerValue $_ 'RiskLevel')" -match 'Critical|High' }).Count
+    $highFindings += @(ConvertTo-AerArray (Get-AerValue $def 'Recommendations') | Where-Object { $_.Status -eq 'Unhealthy' -and $_.RiskLevel -in 'Critical', 'High' }).Count
     $diagPct = Get-AerValue (Get-AerValue $diag 'Summary') 'Percent' $null
 
     $kpis = @(
@@ -1095,7 +1096,7 @@ function New-AerWorkbookSheets {
         [pscustomobject]@{ Header = 'Recommendation'; Width = 58; Key = 'Title' },
         [pscustomobject]@{ Header = 'Resource'; Width = 32; Key = 'Resource' },
         [pscustomobject]@{ Header = 'Scope'; Width = 40; Key = 'Scope' },
-        [pscustomobject]@{ Header = 'Remediation'; Width = 74; Expression = { param($r) [System.Net.WebUtility]::HtmlDecode(("$(Get-AerValue $r 'Remediation')" -replace '<[^>]+>', ' ')).Trim() } },
+        [pscustomobject]@{ Header = 'Remediation'; Width = 74; Expression = { param($r) if ($r.Remediation) { [System.Net.WebUtility]::HtmlDecode(("$($r.Remediation)" -replace '<[^>]+>', ' ')).Trim() } } },
         [pscustomobject]@{ Header = 'Resource ID'; Width = 80; Key = 'ResourceId' }
     ) -Items (ConvertTo-AerArray (Get-AerValue $def 'Recommendations'))))
 
@@ -1217,6 +1218,10 @@ function ConvertTo-AerWorksheetXml {
     foreach ($row in $rows) { if (@($row).Count -gt $maxCols) { $maxCols = @($row).Count } }
     $lastCell = (ConvertTo-AerColumnLetter $maxCols) + [math]::Max(1, $rows.Count)
 
+    $letters = @(for ($c = 1; $c -le $maxCols; $c++) { ConvertTo-AerColumnLetter $c })
+    # The same words come again and again in a sheet, such as the text of a recommendation
+    $known = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::Ordinal)
+
     $sb = [System.Text.StringBuilder]::new()
     [void]$sb.AppendLine('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')
     [void]$sb.AppendLine('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">')
@@ -1242,28 +1247,36 @@ function ConvertTo-AerWorksheetXml {
     [void]$sb.AppendLine('  <sheetData>')
     $rowHeights = @($Sheet.RowHeights)
     for ($r = 0; $r -lt $rows.Count; $r++) {
-        $row = @($rows[$r])
+        $row = $rows[$r]
+        if ($row -isnot [object[]]) { $row = @($row) }
         $rowNum = $r + 1
         $height = if ($r -lt $rowHeights.Count -and $rowHeights[$r]) { [double]$rowHeights[$r] } elseif ($rowNum -eq 1) { 32 } elseif ($rowNum -eq 2) { 22 } elseif ($rowNum -eq 6) { 34 } else { 20 }
         [void]$sb.AppendLine("    <row r=`"$rowNum`" ht=`"$height`" customHeight=`"1`">")
         for ($c = 0; $c -lt $row.Count; $c++) {
             $cell = $row[$c]
             if ($null -eq $cell) { continue }
-            if (-not $cell.PSObject.Properties['Value']) { $cell = New-AerCell $cell 'cell' }
-            $ref = "$(ConvertTo-AerColumnLetter ($c + 1))$rowNum"
-            $styleName = if ($cell.Style) { $cell.Style } else { 'cell' }
-            $styleId = if ($styleMap.ContainsKey($styleName)) { $styleMap[$styleName] } else { 7 }
-            $value = $cell.Value
-            if ($null -eq $value -or "$value" -eq '') {
-                [void]$sb.AppendLine("      <c r=`"$ref`" s=`"$styleId`"/>")
-            } elseif ($value -is [byte] -or $value -is [int16] -or $value -is [int32] -or $value -is [int64] -or
-                $value -is [decimal] -or $value -is [double] -or $value -is [single]) {
-                $num = [string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0}', $value)
-                [void]$sb.AppendLine("      <c r=`"$ref`" s=`"$styleId`"><v>$num</v></c>")
-            } else {
-                $text = ConvertTo-AerXmlText $value
-                [void]$sb.AppendLine("      <c r=`"$ref`" s=`"$styleId`" t=`"inlineStr`"><is><t>$text</t></is></c>")
+            $styleId = 7
+            $value = $cell
+            if ($cell -isnot [string] -and $cell -isnot [ValueType] -and $cell.PSObject.Properties['Value'] -and $cell.PSObject.Properties['Style']) {
+                $value = $cell.Value
+                if ($cell.Style -and $styleMap.ContainsKey($cell.Style)) { $styleId = $styleMap[$cell.Style] }
+            } elseif ($cell -is [ValueType]) { $styleId = 8 }
+            $column = $letters[$c]
+            if ($value -isnot [string]) {
+                if ($value -is [int] -or $value -is [long] -or $value -is [double] -or $value -is [decimal] -or $value -is [single] -or $value -is [int16] -or $value -is [byte]) {
+                    [void]$sb.Append("      <c r=`"$column$rowNum`" s=`"$styleId`"><v>$([string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0}', $value))</v></c>`n")
+                    continue
+                }
+                if ($styleId -eq 8) { $styleId = 7 }
+                $value = "$(Format-AerExportValue $value)"
             }
+            if ($value.Length -eq 0) { [void]$sb.Append("      <c r=`"$column$rowNum`" s=`"$styleId`"/>`n"); continue }
+            $safe = $null
+            if (-not $known.TryGetValue($value, [ref] $safe)) {
+                $safe = ConvertTo-AerXmlText $value
+                if ($known.Count -lt 50000) { $known[$value] = $safe }
+            }
+            [void]$sb.Append("      <c r=`"$column$rowNum`" s=`"$styleId`" t=`"inlineStr`"><is><t>$safe</t></is></c>`n")
         }
         [void]$sb.AppendLine('    </row>')
     }
@@ -1389,6 +1402,7 @@ function New-AerExcelReport {
 "@
         Add-AerZipEntry $zip 'xl/styles.xml' (Get-AerXlsxStylesXml)
         for ($i = 0; $i -lt $sheets.Count; $i++) {
+            Write-Progress -Activity 'Generating the report files' -Status "Excel: $($sheets[$i].Name) ($($i + 1) of $($sheets.Count))" -PercentComplete (20 + 50 * $i / $sheets.Count)
             Add-AerZipEntry $zip "xl/worksheets/sheet$($i + 1).xml" (ConvertTo-AerWorksheetXml -Sheet $sheets[$i])
         }
     }
@@ -1793,6 +1807,7 @@ function New-AerReportExports {
     $xlsxRel = $null
     $pdfRel = $null
 
+    Write-Progress -Activity 'Generating the report files' -Status 'Excel: preparing the sheets' -PercentComplete 5
     try {
         $null = New-AerExcelReport -ReportData $ReportData -Path $xlsxPath
         $xlsxRel = 'exports/aer-report.xlsx'
@@ -1800,6 +1815,7 @@ function New-AerReportExports {
         $errors.Add([pscustomobject]@{ Export = 'XLSX'; Message = $_.Exception.Message })
     }
 
+    Write-Progress -Activity 'Generating the report files' -Status 'PDF' -PercentComplete 72
     try {
         $null = New-AerPdfReport -ReportData $ReportData -Path $pdfPath
         $pdfRel = 'exports/aer-report.pdf'

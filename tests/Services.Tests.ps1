@@ -135,6 +135,24 @@ Describe 'Columns of the workbook' {
     ) { ConvertTo-AerColumnLetter $Index | Should -Be $Letters }
 }
 
+Describe 'Rows of the workbook' {
+    It 'writes text, numbers, empty values and translated words' {
+        $sheet = New-AerSimpleWorkbookSheet -Name 'x' -Title 'x' -Columns @(
+            [pscustomobject]@{ Header = 'A'; Key = 'A' }, [pscustomobject]@{ Header = 'B'; Key = 'B' }, [pscustomobject]@{ Header = 'C'; Key = 'C' },
+            [pscustomobject]@{ Header = 'D'; Expression = { param($r) $r.A + '!' } }, [pscustomobject]@{ Header = 'E'; Key = 'E' }
+        ) -Items @([pscustomobject]@{ A = '<b>&'; B = 1.5; C = $null; E = $true })
+        $xml = [xml](ConvertTo-AerWorksheetXml $sheet)
+        $cells = $xml.worksheet.sheetData.row[4].c
+        $cells.r | Should -Be @('A5', 'B5', 'C5', 'D5', 'E5')
+        $cells[0].is.t | Should -Be '<b>&'
+        $cells[1].v | Should -Be '1.5'
+        $cells[1].s | Should -Be '8'
+        $cells[2].HasChildNodes | Should -BeFalse
+        $cells[3].is.t | Should -Be '<b>&!'
+        $cells[4].is.t | Should -Be 'Yes'
+    }
+}
+
 Describe 'Support requests' {
     BeforeEach { Mock Invoke-AerArgQuery { } }
 

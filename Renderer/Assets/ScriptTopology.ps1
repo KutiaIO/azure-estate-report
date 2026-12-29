@@ -17,7 +17,7 @@ function Get-AerTopologyJs {
       entry:    { fill: '--c4-bg', line: '--c4', text: '--tx' }, front: { fill: '--c1-bg', line: '--c1', text: '--tx' }, rule: { fill: '--s2', line: '--ln2', text: '--tx' },
       pool:     { fill: '--c2-bg', line: '--c2', text: '--tx' }, target: { fill: '--c3-bg', line: '--c3', text: '--tx' }
     };
-    var STATE = { ok: '--ok', bad: '--err', plain: '--ln2', gateway: '--warn', other: '--c2' };
+    var STATE = { ok: '--ok', bad: '--err', plain: '--mu', gateway: '--warn', other: '--c2' };
     var PAD = 24, view = 'network', scale = 1, scene = null, selSub = new Set(), selRg = new Set(), selName = new Set(), level = '', peerMode = 'auto', pinned = '';
 
     function cut(text, width, size) { var max = Math.floor(width / (size * 0.56)); text = String(text || ''); return text.length > max ? text.slice(0, Math.max(1, max - 1)) + '…' : text; }
@@ -171,7 +171,7 @@ function Get-AerTopologyJs {
         .forEach(function (e) {
           var a = boxOf[e.a], b = boxOf[e.b];
           if (!a || !b || a === b) return;
-          sc.link(a, b, route(a, b, lane++), { state: e.state, dash: true, over: true, title: key[e.a].Name + ' ↔ ' + key[e.b].Name + ' · ' + e.text, open: e.open });
+          sc.link(a, b, route(a, b, lane++), { state: e.state, dash: true, peer: true, title: key[e.a].Name + ' ↔ ' + key[e.b].Name + ' · ' + e.text, open: e.open });
         });
       var idle = filtered() ? [] : toArr(topo.Sites).filter(function (s) { return !usedSite[lower(s.Id)]; });
       if (idle.length) {
@@ -201,7 +201,7 @@ function Get-AerTopologyJs {
         var top = y + 52, tall = pools.reduce(function (a, p) { return a + Math.max(p.rules.length * 48, p.targets.length * 34, 46) + 14; }, 0) || 60;
         tall = Math.max(tall, entries.length * 60);
         var frame = sc.box('frame', PAD, y, 1112, tall + 62, b.Name, { sub: T(b.Type) + ' · ' + b.ResourceGroup, note: b.SubscriptionName, icon: 'loadbalancers', id: b.Id, type: typeOfId(b.Id) });
-        function join(from, to, more) { var x1 = from.x + from.w, y1 = from.y + from.h / 2, x2 = to.x, y2 = to.y + to.h / 2, m = (x1 + x2) / 2; more.over = true; sc.link(from, to, [[x1, y1], [m, y1], [m, y2], [x2, y2]], more); }
+        function join(from, to, more) { var x1 = from.x + from.w, y1 = from.y + from.h / 2, x2 = to.x, y2 = to.y + to.h / 2, m = (x1 + x2) / 2; more.over = true; more.arrow = true; sc.link(from, to, [[x1, y1], [m, y1], [m, y2], [x2, y2]], more); }
         var open = entries.some(function (f) { return f.Public; }), inside = entries.some(function (f) { return f.Public === false; }), sources = {}, step = tall / ((open ? 1 : 0) + (inside ? 1 : 0) || 1), at = 0;
         if (open) sources.a = sc.box('entry', X[0], top + step * (at++ + .5) - 22, W[0], 44, 'Internet', { icon: 'webapps', parent: frame });
         if (inside) sources.b = sc.box('entry', X[0], top + step * (at++ + .5) - 22, W[0], 44, T('Private network'), { icon: 'vnets', parent: frame });
@@ -275,7 +275,8 @@ function Get-AerTopologyJs {
       var path = function (points) { return 'M' + points.map(function (p) { return p.join(' '); }).join('L'); }, color = v(STATE[l.state] || STATE.plain), dash = l.dash ? ' stroke-dasharray="5 4"' : '';
       var tip = l.title ? '<title>' + esc(l.title) + '</title>' : '', body;
       if (l.last) { var tail = l.points.slice(-2); body = '<path d="' + path(l.points.slice(0, -1)) + '" fill="none" stroke="' + v('--ln2') + '" stroke-width="1.4"/><path d="' + path(tail) + '" fill="none" stroke="' + color + '" stroke-width="2.4"' + dash + '/><circle cx="' + tail[1][0] + '" cy="' + tail[1][1] + '" r="3.6" fill="' + color + '"/>'; }
-      else body = '<path d="' + path(l.points) + '" fill="none" stroke="' + color + '" stroke-width="' + (l.state === 'plain' ? 1.3 : 1.9) + '" stroke-linejoin="round"' + dash + '/>';
+      else body = '<path d="' + path(l.points) + '" fill="none" stroke="' + color + '" stroke-width="' + (l.state === 'plain' ? 1.5 : 1.9) + '" stroke-linejoin="round"' + dash + '/>';
+      if (l.arrow) { var end = l.points[l.points.length - 1]; body += '<polygon points="' + (end[0] - 1) + ',' + end[1] + ' ' + (end[0] - 8) + ',' + (end[1] - 4) + ' ' + (end[0] - 8) + ',' + (end[1] + 4) + '" fill="' + color + '"/>'; }
       if (l.label) body += text(l.points[0][0] + 6, l.points[0][1] - 5, 9.5, '--mu', cut(l.label, 128, 9.5));
       return '<g' + (l.open ? ' class="topo-hit" data-link="' + scene.links.indexOf(l) + '"' : '') + '>' + tip + (l.open ? '<path d="' + path(l.points) + '" fill="none" stroke="transparent" stroke-width="12"/>' : '') + body + '</g>';
     }
@@ -307,14 +308,14 @@ function Get-AerTopologyJs {
         if (!scene.boxes.length) { wrap.innerHTML = '<div class="empty-state">' + (filtered() ? T('Nothing matches the current filters.') : (view === 'network' ? T('No virtual networks to display.') : T('No data available.'))) + '</div>'; return; }
         scene.w = Math.ceil(scene.w); scene.h = Math.ceil(scene.h);
         wrap.innerHTML = '<svg id="topo-canvas" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + scene.w + ' ' + scene.h + '" role="group" aria-label="' + T('Topology') + '">' +
-          scene.links.filter(function (l) { return !l.over; }).map(linkSvg).join('') + scene.boxes.map(boxSvg).join('') + '<g id="topo-over"></g></svg>';
+          scene.links.filter(function (l) { return !l.over && !l.peer; }).map(linkSvg).join('') + scene.boxes.map(boxSvg).join('') + scene.links.filter(function (l) { return l.over; }).map(linkSvg).join('') + '<g id="topo-over"></g></svg>';
         zoom(scale); showPeers();
         find();
       });
     }
     /* With many peerings, only the lines of one network are on the diagram: the one under the pointer, or the selected one */
     function showPeers(hover) {
-      var layer = byRef('topo-over'), over = scene.links.filter(function (l) { return l.over; }), box = byRef('topo-peers'), note = byRef('topo-peers-note');
+      var layer = byRef('topo-over'), over = scene.links.filter(function (l) { return l.peer; }), box = byRef('topo-peers'), note = byRef('topo-peers-note');
       if (!layer) return;
       var all = peerMode === 'all' || (peerMode === 'auto' && over.length <= 10), id = hover || pinned, close = {};
       box.style.display = view === 'network' && over.length ? '' : 'none'; box.value = all ? 'all' : 'one';
@@ -481,8 +482,8 @@ function Get-AerTopologyJs {
         cells += '<mxCell id="' + ref(b) + '" value="' + esc(label) + '" style="' + esc(style) + '" vertex="1" parent="' + (p ? ref(p) : '1') + '"><mxGeometry x="' + (b.x - (p ? p.x : 0)) + '" y="' + (b.y - (p ? p.y : 0)) + '" width="' + b.w + '" height="' + b.h + '" as="geometry"/></mxCell>';
       });
       scene.links.forEach(function (l, i) {
-        if (l.over && !l.shown) return;
-        cells += '<mxCell id="l' + i + '" value="' + esc(esc(l.label || '')) + '" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=none;fontSize=10;strokeWidth=' + (l.state === 'plain' ? 1 : 2) + ';strokeColor=' + color(STATE[l.state] || STATE.plain) + (l.dash ? ';dashed=1' : '') + '" edge="1" parent="1" source="' + ref(l.from) + '" target="' + ref(l.to) + '"><mxGeometry relative="1" as="geometry"><Array as="points">' +
+        if (l.peer && !l.shown) return;
+        cells += '<mxCell id="l' + i + '" value="' + esc(esc(l.label || '')) + '" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=' + (l.arrow ? 'block' : 'none') + ';fontSize=10;strokeWidth=' + (l.state === 'plain' ? 1 : 2) + ';strokeColor=' + color(STATE[l.state] || STATE.plain) + (l.dash ? ';dashed=1' : '') + '" edge="1" parent="1" source="' + ref(l.from) + '" target="' + ref(l.to) + '"><mxGeometry relative="1" as="geometry"><Array as="points">' +
           l.points.slice(1, -1).map(function (p) { return '<mxPoint x="' + p[0] + '" y="' + p[1] + '"/>'; }).join('') + '</Array></mxGeometry></mxCell>';
       });
       return '<?xml version="1.0" encoding="UTF-8"?><mxfile host="AER"><diagram id="' + view + '" name="' + esc(T('Topology')) + '"><mxGraphModel grid="0" page="0" background="' + color('--bg') + '"><root><mxCell id="0"/><mxCell id="1" parent="0"/>' + cells + '</root></mxGraphModel></diagram></mxfile>';

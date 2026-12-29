@@ -2,6 +2,18 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a minor version can change options and pages.
 
+## v0.3.3 - 2026-12-29
+
+New:
+
+- While it generates the files, `Invoke-AerReport` shows the current step: each Excel sheet, the PDF, the data and the pages.
+
+Fixed:
+
+- The Excel workbook of a large environment is generated about five times faster. Version 0.3.2 took minutes with more than 100,000 assessments of Defender for Cloud.
+- Topology: the lines between the items of the load balancers are back. Version 0.3.2 hid them with more than 10 lines. They are easier to see, and have arrows.
+- Excel dashboard: the number of critical and high findings no longer counts healthy assessments of Defender for Cloud.
+
 ## v0.3.2 - 2026-12-29
 
 New:

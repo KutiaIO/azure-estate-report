@@ -1173,6 +1173,7 @@ function New-AerReportSite {
     $meta = $ReportData.metadata
 
     # Shared assets
+    Write-Progress -Activity 'Generating the report files' -Status 'Data of the pages' -PercentComplete 82
     Copy-Item -Path (Join-Path $PSScriptRoot 'Assets/fonts') -Destination $assetsDir -Recurse -Force
     Get-AerStyleCss | Out-File -FilePath (Join-Path $assetsDir 'style.css') -Encoding utf8 -Force
     Get-AerAppJs    | Out-File -FilePath (Join-Path $assetsDir 'app.js')    -Encoding utf8 -Force
@@ -1189,11 +1190,13 @@ function New-AerReportSite {
     "window.AerData = $dataJson;" | Out-File -FilePath (Join-Path $assetsDir 'data.js') -Encoding utf8 -Force
 
     # One HTML file per menu item
+    Write-Progress -Activity 'Generating the report files' -Status 'Pages' -PercentComplete 92
     foreach ($page in $script:AerPages.Keys) {
         $doc  = ConvertTo-AerLocalHtml (Get-AerPageDocument -Page $page -Meta $meta)
         $file = Join-Path $OutputPath $script:AerPages[$page].File
         $doc | Out-File -FilePath $file -Encoding utf8 -Force
     }
 
+    Write-Progress -Activity 'Generating the report files' -Completed
     return (Join-Path $OutputPath 'index.html')
 }
