@@ -392,12 +392,19 @@ table.aer-table{width:100%;min-width:900px;border-collapse:separate;border-spaci
 .tabs button[aria-selected=true]{color:var(--acc-fg);box-shadow:inset 0 -2px 0 var(--ac)}
 .field{height:32px;max-width:100%;padding:0 8px;border:1px solid var(--ln2);border-radius:var(--r-ctl);background:var(--s1);color:var(--tx);font-family:inherit;font-size:11.75px}
 .topo-search{flex:0 1 200px}
-.topo-wrap{height:calc(100dvh - 300px);min-height:420px;max-height:none}
+.topo-wrap{height:calc(100dvh - 330px);min-height:420px;max-height:none}
 #topo-level~.table-search{margin:0}
 .topo-wrap.dragging{cursor:grabbing}
 .topo-hit{cursor:pointer;outline:0}
 .topo-hit:is(:hover,:focus-visible)>rect:first-of-type{stroke:var(--ac);stroke-width:2}
-.topo-near>rect:first-of-type{stroke:var(--c2);stroke-width:2.5}
+.topo-near>rect:first-of-type{stroke:var(--near,var(--c2));stroke-width:2.5}
+.topo-self>rect:first-of-type{stroke:var(--ac);stroke-width:3.5}
+#topo-canvas>g{transition:opacity .15s}
+.topo-strip{display:flex;align-items:center;gap:8px;height:42px;margin-bottom:6px;overflow-x:auto;white-space:nowrap;color:var(--tx2);font-size:11.75px;scrollbar-width:thin}
+.topo-strip strong{color:var(--tx);font-weight:600}
+.topo-peer{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border:1px solid var(--ln2);border-radius:13px;background:var(--s2);color:var(--tx);font:inherit;font-size:11.25px;cursor:pointer}
+.topo-peer:hover{border-color:var(--ac)}
+.topo-peer i{width:8px;height:8px;border-radius:50%}
 .topo-found>rect:first-of-type{stroke:var(--hot);stroke-width:3}
 
 /* ── Narrow screens: the menu becomes a drawer ───────────────────────── */

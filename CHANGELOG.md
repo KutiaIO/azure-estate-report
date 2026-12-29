@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a minor version can change options and pages.
 
+## v0.3.4 - 2026-12-29
+
+### Changed
+
+- Topology: when you point to a network, the rest of the diagram fades. Only that network, its lines and the networks it connects to stay clear. Select the network to keep it in focus.
+- Topology: the lines of the peerings are solid, with a dot where they start and an arrow on each network they reach. A dashed line now only means a peering that is not connected.
+- Topology: a list above the diagram names the networks connected to the one in focus. Select a name to go to that network, also when it is off the screen.
+
 ## v0.3.3 - 2026-12-29
 
 New:

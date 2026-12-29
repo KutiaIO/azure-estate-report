@@ -307,13 +307,13 @@ function Get-AerPageContent {
             <button class="tree-btn" id="topo-drawio" type="button">&#11015; draw.io</button>
           </div>
         </div>
+        <div class="topo-strip" id="topo-peers-note" style="display:none"></div>
         <div class="graph-wrap topo-wrap" id="topo-graph"></div>
         <div class="graph-legend" id="topo-legend">
           <span class="graph-legend-item"><span class="graph-line" style="border-color:var(--ok)"></span>Connected</span>
           <span class="graph-legend-item"><span class="graph-line gw"></span>Peering with gateway transit</span>
           <span class="graph-legend-item"><span class="graph-line" style="border-color:var(--err);border-top-style:dashed"></span>Not connected</span>
-          <span class="graph-legend-item"><span class="graph-line" style="border-color:var(--c2);border-top-style:dashed"></span>Other peerings, such as between two spokes</span>
-          <span class="graph-legend-item" id="topo-peers-note" style="display:none"></span>
+          <span class="graph-legend-item"><span class="graph-line" style="border-color:var(--c2)"></span>Other peerings, such as between two spokes</span>
         </div>
         <div class="graph-legend" id="topo-legend-lb" style="display:none">
           <span class="graph-legend-item"><span class="status-dot ok"></span>Online: the endpoint answers the health check</span>

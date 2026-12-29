@@ -18,7 +18,7 @@ function Get-AerTopologyJs {
       pool:     { fill: '--c2-bg', line: '--c2', text: '--tx' }, target: { fill: '--c3-bg', line: '--c3', text: '--tx' }
     };
     var STATE = { ok: '--ok', bad: '--err', plain: '--mu', gateway: '--warn', other: '--c2' };
-    var PAD = 24, view = 'network', scale = 1, scene = null, selSub = new Set(), selRg = new Set(), selName = new Set(), level = '', peerMode = 'auto', pinned = '';
+    var PAD = 24, view = 'network', scale = 1, scene = null, selSub = new Set(), selRg = new Set(), selName = new Set(), level = '', peerMode = 'auto', pinned = '', nodes = {};
 
     function cut(text, width, size) { var max = Math.floor(width / (size * 0.56)); text = String(text || ''); return text.length > max ? text.slice(0, Math.max(1, max - 1)) + '…' : text; }
     function Scene() { this.boxes = []; this.links = []; this.w = 0; this.h = 0; }
@@ -171,7 +171,7 @@ function Get-AerTopologyJs {
         .forEach(function (e) {
           var a = boxOf[e.a], b = boxOf[e.b];
           if (!a || !b || a === b) return;
-          sc.link(a, b, route(a, b, lane++), { state: e.state, dash: true, peer: true, title: key[e.a].Name + ' ↔ ' + key[e.b].Name + ' · ' + e.text, open: e.open });
+          sc.link(a, b, route(a, b, lane++), { state: e.state, dash: e.state === 'bad', peer: true, title: key[e.a].Name + ' ↔ ' + key[e.b].Name + ' · ' + e.text, open: e.open });
         });
       var idle = filtered() ? [] : toArr(topo.Sites).filter(function (s) { return !usedSite[lower(s.Id)]; });
       if (idle.length) {
@@ -271,14 +271,28 @@ function Get-AerTopologyJs {
     function v(name) { return 'var(' + name + ')'; }
     function text(x, y, size, color, value, more) { return '<text x="' + x + '" y="' + y + '" font-size="' + size + '" fill="' + v(color) + '" ' + FONT + (more || '') + '>' + esc(value) + '</text>'; }
     function mark(name, x, y, size, color) { return '<svg x="' + x + '" y="' + y + '" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="' + v(color) + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[name] || '') + '</svg>'; }
+    /* Straight parts with round corners */
+    function roundPath(points) {
+      var out = 'M' + points[0].join(' ');
+      for (var i = 1; i < points.length - 1; i++) {
+        var a = points[i - 1], b = points[i], c = points[i + 1], la = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]), lc = Math.abs(c[0] - b[0]) + Math.abs(c[1] - b[1]), r = Math.min(8, la / 2, lc / 2);
+        if (!r) continue;
+        out += 'L' + (b[0] - (b[0] - a[0]) / la * r) + ' ' + (b[1] - (b[1] - a[1]) / la * r) + 'Q' + b.join(' ') + ' ' + (b[0] + (c[0] - b[0]) / lc * r) + ' ' + (b[1] + (c[1] - b[1]) / lc * r);
+      }
+      return out + 'L' + points[points.length - 1].join(' ');
+    }
     function linkSvg(l) {
-      var path = function (points) { return 'M' + points.map(function (p) { return p.join(' '); }).join('L'); }, color = v(STATE[l.state] || STATE.plain), dash = l.dash ? ' stroke-dasharray="5 4"' : '';
+      var path = l.focus || l.peer ? roundPath : function (points) { return 'M' + points.map(function (p) { return p.join(' '); }).join('L'); }, color = v(STATE[l.state] || STATE.plain), dash = l.dash ? ' stroke-dasharray="5 4"' : '';
       var tip = l.title ? '<title>' + esc(l.title) + '</title>' : '', body;
-      if (l.last) { var tail = l.points.slice(-2); body = '<path d="' + path(l.points.slice(0, -1)) + '" fill="none" stroke="' + v('--ln2') + '" stroke-width="1.4"/><path d="' + path(tail) + '" fill="none" stroke="' + color + '" stroke-width="2.4"' + dash + '/><circle cx="' + tail[1][0] + '" cy="' + tail[1][1] + '" r="3.6" fill="' + color + '"/>'; }
-      else body = '<path d="' + path(l.points) + '" fill="none" stroke="' + color + '" stroke-width="' + (l.state === 'plain' ? 1.5 : 1.9) + '" stroke-linejoin="round"' + dash + '/>';
-      if (l.arrow) { var end = l.points[l.points.length - 1]; body += '<polygon points="' + (end[0] - 1) + ',' + end[1] + ' ' + (end[0] - 8) + ',' + (end[1] - 4) + ' ' + (end[0] - 8) + ',' + (end[1] + 4) + '" fill="' + color + '"/>'; }
+      if (l.last && !l.focus) { var tail = l.points.slice(-2); body = '<path d="' + path(l.points.slice(0, -1)) + '" fill="none" stroke="' + v('--ln2') + '" stroke-width="1.4"/><path d="' + path(tail) + '" fill="none" stroke="' + color + '" stroke-width="2.4"' + dash + '/><circle cx="' + tail[1][0] + '" cy="' + tail[1][1] + '" r="3.6" fill="' + color + '"/>'; }
+      else body = '<path d="' + path(l.points) + '" fill="none" stroke="' + color + '" stroke-width="' + (l.focus ? 2.6 : (l.state === 'plain' || l.peer ? 1.5 : 1.9)) + '" stroke-linejoin="round"' + dash + '/>';
+      if (l.arrow || l.focus) {
+        var end = l.points[l.points.length - 1], prev = l.points[l.points.length - 2], dx = Math.sign(end[0] - prev[0]), dy = dx ? 0 : Math.sign(end[1] - prev[1]), long = l.focus ? 11 : 8, half = l.focus ? 5.5 : 4;
+        body += '<polygon points="' + [[1, 0], [long, half], [long, -half]].map(function (p) { return (end[0] - dx * p[0] - dy * p[1]) + ',' + (end[1] - dy * p[0] - dx * p[1]); }).join(' ') + '" fill="' + color + '"/>';
+      }
+      if (l.focus) body += '<circle cx="' + l.points[0][0] + '" cy="' + l.points[0][1] + '" r="4.5" fill="' + color + '"/>';
       if (l.label) body += text(l.points[0][0] + 6, l.points[0][1] - 5, 9.5, '--mu', cut(l.label, 128, 9.5));
-      return '<g' + (l.open ? ' class="topo-hit" data-link="' + scene.links.indexOf(l) + '"' : '') + '>' + tip + (l.open ? '<path d="' + path(l.points) + '" fill="none" stroke="transparent" stroke-width="12"/>' : '') + body + '</g>';
+      return '<g' + (l.open ? ' class="topo-hit" data-link="' + (l.n === undefined ? scene.links.indexOf(l) : l.n) + '"' : '') + '>' + tip + (l.open ? '<path d="' + path(l.points) + '" fill="none" stroke="transparent" stroke-width="12"/>' : '') + body + '</g>';
     }
     function boxSvg(b) {
       var look = LOOK[b.kind], small = b.kind === 'res' || b.kind === 'note', opens = b.entry || (b.id && !/^\/subscriptions\/[^/]+$/.test(b.id)), html = '', left = b.x + (b.icon ? (small ? 21 : 34) : 10), width = b.x + b.w - left - 8;
@@ -309,39 +323,60 @@ function Get-AerTopologyJs {
         scene.w = Math.ceil(scene.w); scene.h = Math.ceil(scene.h);
         wrap.innerHTML = '<svg id="topo-canvas" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + scene.w + ' ' + scene.h + '" role="group" aria-label="' + T('Topology') + '">' +
           scene.links.filter(function (l) { return !l.over && !l.peer; }).map(linkSvg).join('') + scene.boxes.map(boxSvg).join('') + scene.links.filter(function (l) { return l.over; }).map(linkSvg).join('') + '<g id="topo-over"></g></svg>';
+        nodes = { boxes: {}, links: wrap.querySelectorAll('#topo-canvas>g:not([data-n]):not(#topo-over)') };
+        wrap.querySelectorAll('#topo-canvas>g[data-n]').forEach(function (g) { nodes.boxes[g.getAttribute('data-n')] = g; });
         zoom(scale); showPeers();
         find();
       });
     }
-    /* With many peerings, only the lines of one network are on the diagram: the one under the pointer, or the selected one */
+    /* One network at a time: its lines and the networks it connects to stay clear, and the rest of the diagram fades.
+       Without a network, the lines of the other peerings are on the diagram only when they are few, or when the list asks for all. */
     function showPeers(hover) {
-      var layer = byRef('topo-over'), over = scene.links.filter(function (l) { return l.peer; }), box = byRef('topo-peers'), note = byRef('topo-peers-note');
+      var layer = byRef('topo-over'), over = scene.links.filter(function (l) { return l.peer; }), pick = byRef('topo-peers'), strip = byRef('topo-peers-note');
       if (!layer) return;
-      var all = peerMode === 'all' || (peerMode === 'auto' && over.length <= 10), id = hover || pinned, close = {};
-      box.style.display = view === 'network' && over.length ? '' : 'none'; box.value = all ? 'all' : 'one';
-      note.style.display = view === 'network' && over.length && !all ? '' : 'none';
-      note.textContent = fmt(over.length) + ' ' + T('other peerings: point to a network, or select it, to see its lines');
+      var all = peerMode === 'all' || (peerMode === 'auto' && over.length <= 10), id = pinned || hover, self = id && scene.boxes.filter(function (b) { return b.net === id; })[0], near = {}, mine = [];
+      pick.style.display = view === 'network' && over.length ? '' : 'none'; pick.value = all ? 'all' : 'one';
+      if (self) scene.links.forEach(function (l) { if (l.from === self || l.to === self) { mine.push(l); near[(l.from === self ? l.to : l.from).n] = STATE[l.state]; } });
       over.forEach(function (l, i) {
-        var mine = l.from.net === id || l.to.net === id;
-        l.shown = all || mine;
-        if (all) l.points = scene.route(l.from, l.to, i);
-        else if (mine) {
-          if (l.to.net === id) { var b = l.from; l.from = l.to; l.to = b; }
-          l.points = scene.route(l.from, l.to, 0);
-        }
+        l.shown = self ? mine.indexOf(l) !== -1 : all;
+        if (!l.shown) return;
+        if (l.to === self) { l.to = l.from; l.from = self; }
+        l.points = scene.route(l.from, l.to, self ? 3 : i);
       });
-      if (id) scene.links.forEach(function (l) { if (l.from.net === id) close[l.to.n] = true; else if (l.to.net === id) close[l.from.n] = true; });
-      layer.innerHTML = over.filter(function (l) { return l.shown; }).map(linkSvg).join('');
-      wrap.querySelectorAll('.topo-near').forEach(function (g) { g.classList.remove('topo-near'); });
-      Object.keys(close).forEach(function (n) { var g = wrap.querySelector('[data-n="' + n + '"]'); if (g) g.classList.add('topo-near'); });
+      layer.innerHTML = (self ? mine.map(function (l) {
+        var copy = {}; for (var k in l) copy[k] = l[k];
+        copy.focus = true; copy.n = scene.links.indexOf(l); copy.label = '';
+        if (l.to === self) copy.points = l.points.slice().reverse();
+        return copy;
+      }) : over.filter(function (l) { return l.shown; })).map(linkSvg).join('');
+      Object.keys(nodes.boxes).forEach(function (n) {
+        var g = nodes.boxes[n], b = scene.boxes[n], root = b;
+        while (root.parent) root = root.parent;
+        var clear = !mine.length || root === self || near[root.n];
+        if (clear) g.removeAttribute('opacity'); else g.setAttribute('opacity', '.25');
+        g.classList.toggle('topo-self', !!self && b === self);
+        g.classList.toggle('topo-near', !!near[n]);
+        if (near[n]) g.style.setProperty('--near', v(near[n]));
+      });
+      nodes.links.forEach(function (g) { if (mine.length) g.setAttribute('opacity', '.25'); else g.removeAttribute('opacity'); });
+      strip.style.display = view === 'network' && scene.links.length ? '' : 'none';
+      if (!self) { strip.textContent = T('Point to a network to see what it connects to. Select it to keep it in focus.'); return; }
+      strip.innerHTML = '<strong>' + esc(self.title) + '</strong><span>' + (mine.length ? T('connects to') + ' ' + fmt(Object.keys(near).length) + ':' : T('No peerings')) + '</span>' +
+        (pinned ? '<button type="button" class="tree-btn" data-unpin>' + T('Clear') + '</button>' : '') +
+        Object.keys(near).map(function (n) { return scene.boxes[n]; }).sort(function (a, b) { return a.title < b.title ? -1 : 1; }).map(function (b) {
+          return '<button type="button" class="topo-peer" data-go="' + b.n + '"><i style="background:' + v(near[b.n]) + '"></i>' + esc(b.title) + '</button>';
+        }).join('');
     }
+    function goTo(b) { wrap.scrollTo({ left: (b.x + b.w / 2) * scale - wrap.clientWidth / 2, top: (b.y + b.h / 2) * scale - wrap.clientHeight / 2, behavior: 'smooth' }); }
     function netAt(target) {
       var g = target.closest && target.closest('[data-n]'), b = g && scene ? scene.boxes[+g.getAttribute('data-n')] : null;
       while (b && !b.net) b = b.parent;
       return b ? b.net : '';
     }
-    var over = '';
-    function hoverPeers(e) { if (view !== 'network' || drag || (e.target.closest && e.target.closest('#topo-over'))) return; var id = netAt(e.target); if (id !== over) { over = id; showPeers(id); } }
+    /* The short wait keeps the diagram still while the pointer only passes over it */
+    var over = '', wait = 0;
+    function focusOn(id) { if (id === over) return; over = id; clearTimeout(wait); wait = setTimeout(function () { if (scene && !pinned) showPeers(over); }, 120); }
+    function hoverPeers(e) { if (view !== 'network' || drag || (e.target.closest && e.target.closest('#topo-over'))) return; focusOn(netAt(e.target)); }
     function zoom(to) {
       var svg = byRef('topo-canvas');
       scale = Math.min(3, Math.max(.1, to));
@@ -420,9 +455,14 @@ function Get-AerTopologyJs {
       t.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { var n = tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length]; n.focus(); n.click(); } });
     });
     byRef('topo-level').addEventListener('change', function (e) { level = e.target.value; draw(); });
-    byRef('topo-peers').addEventListener('change', function (e) { peerMode = e.target.value; showPeers(); });
+    byRef('topo-peers').addEventListener('change', function (e) { peerMode = e.target.value; over = pinned = ''; showPeers(); });
     wrap.addEventListener('mouseover', hoverPeers); wrap.addEventListener('focusin', hoverPeers);
-    wrap.addEventListener('mouseleave', function () { over = ''; if (scene) showPeers(); });
+    wrap.addEventListener('mouseleave', function () { focusOn(''); });
+    byRef('topo-peers-note').addEventListener('click', function (e) {
+      var go = e.target.closest('[data-go]');
+      if (go) goTo(scene.boxes[+go.getAttribute('data-go')]);
+      else if (e.target.closest('[data-unpin]')) { pinned = ''; showPeers(); }
+    });
     byRef('topo-in').onclick = function () { zoom(scale + .15); };
     byRef('topo-out').onclick = function () { zoom(scale - .15); };
     byRef('topo-fit').onclick = fit;
@@ -446,7 +486,7 @@ function Get-AerTopologyJs {
       var b = scene.boxes[+g.getAttribute('data-n')];
       openPanel(b.entry ? b.entry() : { id: b.id, title: b.kind === 'front' ? undefined : b.title, type: b.type });
     }
-    wrap.addEventListener('click', function (e) { if (moved || view !== 'network' || !scene || e.target.closest('[data-link]')) return; pinned = netAt(e.target); showPeers(); });
+    wrap.addEventListener('click', function (e) { if (moved || view !== 'network' || !scene || e.target.closest('[data-link]')) return; over = pinned = netAt(e.target); showPeers(); });
     wrap.addEventListener('click', function (e) { var g = e.target.closest('.topo-hit'); if (g && !moved) openHit(g); });
     wrap.addEventListener('keydown', function (e) { var g = e.target.closest('.topo-hit'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openHit(g); } });
 
